@@ -15,6 +15,7 @@ reports/*_log.txt
 !requirements*.txt
 mlruns/
 mlartifacts/
+mlflow.db
 
 # Models: keep only what the API needs to serve
 models/*

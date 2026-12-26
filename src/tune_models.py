@@ -28,7 +28,9 @@ from sklearn.metrics import roc_auc_score
 
 from common import (REPORTS, calibration_table, evaluate, feature_lists,
                     load_config, load_split)
+from tracking import clean_metrics, setup as mlflow_setup
 from train_baseline import build_pipeline
+import mlflow
 
 MODELS = Path("models")
 FOLD_TEST_YEARS = [2011, 2012, 2013]
@@ -188,7 +190,25 @@ def run_study(name, objective, n_trials):
         log(f"  [{name}] trial {trial.number + 1}/{n_trials}: {status} "
             f"| best {study.best_value:.4f} | {time.time() - start:.0f}s")
 
-    study.optimize(objective, n_trials=n_trials, callbacks=[report])
+    def mlflow_trial(study, trial):
+        # One nested run per Optuna trial, under the model's parent run
+        with mlflow.start_run(run_name=f"trial_{trial.number:03d}", nested=True):
+            mlflow.log_params(trial.params)
+            mlflow.set_tag("state", trial.state.name)
+            if trial.value is not None:
+                mlflow.log_metric("cv_auc_mean", trial.value)
+            for i, a in enumerate(trial.user_attrs.get("fold_aucs", [])):
+                mlflow.log_metric(f"cv_auc_{FOLD_TEST_YEARS[i]}", a)
+
+    with mlflow.start_run(run_name=f"tune_{name}") as run:
+        mlflow.set_tags({"model_type": name, "stage": "tuning",
+                         "cv": "expanding window 2011/2012/2013"})
+        mlflow.log_params({"n_trials": n_trials, "sampler": "TPE", "pruner": "median",
+                           "seed": SEED})
+        study.optimize(objective, n_trials=n_trials, callbacks=[report, mlflow_trial])
+        mlflow.log_params({f"best_{k}": v for k, v in study.best_params.items()})
+        mlflow.log_metric("best_cv_auc_mean", study.best_value)
+    study.set_user_attr("mlflow_run_id", run.info.run_id)
     return study
 
 
@@ -207,6 +227,7 @@ def main() -> None:
     warnings.filterwarnings("ignore", message="Skipping features without any observed values")
     REPORTS.mkdir(exist_ok=True)
     MODELS.mkdir(exist_ok=True)
+    mlflow_setup()
 
     cfg = load_config()
     train, valid = load_split("train"), load_split("valid")
@@ -260,6 +281,16 @@ def main() -> None:
             {"best_params": s.best_params, "fold_aucs": fold,
              "trials_complete": sum(t.state.name == "COMPLETE" for t in s.trials),
              "trials_pruned": sum(t.state.name == "PRUNED" for t in s.trials)})
+
+    # Add refit + validation results to each model's parent run
+    for name, s in studies.items():
+        with mlflow.start_run(run_id=s.user_attrs["mlflow_run_id"]):
+            mlflow.log_metrics({f"valid_{k}": v for k, v in clean_metrics(results[name]).items()})
+            if "n_estimators" in summary.get(name, {}):
+                mlflow.log_param("refit_n_estimators", summary[name]["n_estimators"])
+            model_file = MODELS / f"{name}_tuned.joblib"
+            if model_file.exists():
+                mlflow.log_artifact(str(model_file), artifact_path="model_file")
 
     table = pd.DataFrame(results).T
     table.to_csv(REPORTS / "model_comparison_valid.csv")
