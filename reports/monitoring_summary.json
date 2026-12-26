@@ -1,0 +1,23 @@
+{
+  "reference": "validation 2014",
+  "reference_auc": 0.6823075342914544,
+  "reference_default_rate": 0.13726394783785445,
+  "reference_mean_pd": 0.13726815261151776,
+  "months": 12,
+  "months_alert": 1,
+  "months_warn": 9,
+  "thresholds": {
+    "psi_warn": 0.1,
+    "psi_alert": 0.25,
+    "calibration_warn": 0.01,
+    "calibration_alert": 0.02,
+    "auc_drop_alert": 0.02
+  },
+  "top_drift_features": {
+    "initial_list_status": 0.4711,
+    "verification_status": 0.0901,
+    "addr_state": 0.0542,
+    "inq_last_6mths": 0.0452,
+    "percent_bc_gt_75": 0.0321
+  }
+}

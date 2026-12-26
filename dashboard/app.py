@@ -88,7 +88,8 @@ st.title("RiskLens")
 st.caption("Lending Club default model (XGBoost, borrower data only, 36-month loans) "
            "with profit-based decisions, SHAP explanations and a Home Credit fairness study.")
 
-tab_app, tab_perf, tab_fair = st.tabs(["Applicant", "Model performance", "Fairness"])
+tab_app, tab_perf, tab_fair, tab_mon = st.tabs(
+    ["Applicant", "Model performance", "Fairness", "Monitoring"])
 
 # ---------------- Applicant ----------------
 with tab_app:
@@ -169,3 +170,28 @@ with tab_fair:
         st.caption(f"Proxy check: the model's features predict gender with AUC "
                    f"{proxy['gender_M']:.3f} and age 55+ with AUC {proxy['age_55_plus']:.3f}, "
                    "so removing these columns does not hide them from the model.")
+
+
+# ---------------- Monitoring ----------------
+with tab_mon:
+    st.subheader("Monthly monitoring of 2015 loans against the 2014 reference")
+    st.caption("Input drift (PSI) is available on the day of application. Performance "
+               "needs outcomes, which for 36-month loans arrive up to 3 years later, so "
+               "those rows are a look-back.")
+    s = REPORTS / "monitoring_summary.json"
+    m = REPORTS / "monitoring_monthly.csv"
+    if s.exists() and m.exists():
+        summ = json.loads(s.read_text())
+        mon = pd.read_csv(m)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Months with alerts", f"{summ['months_alert']} / {summ['months']}")
+        c2.metric("Months with warnings", f"{summ['months_warn']} / {summ['months']}")
+        c3.metric("Reference AUC (2014)", f"{summ['reference_auc']:.3f}")
+        cols = ["month", "n", "status", "score_psi", "max_feature_psi", "auc",
+                "mean_pd", "default_rate", "calibration_gap", "approval_rate", "reasons"]
+        st.dataframe(mon[cols].round(4), width="stretch", hide_index=True)
+        show_image("monitoring.png", "Drift, calibration and AUC by issue month")
+        st.subheader("Features with the largest drift")
+        show_table(REPORTS / "monitoring_top_drift.csv")
+    else:
+        st.info("Run python src/monitor.py to create the monitoring reports.")
