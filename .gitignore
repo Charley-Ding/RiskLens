@@ -1,0 +1,27 @@
+# Environment
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Data: too large for git, and Kaggle terms do not allow redistribution
+data/
+
+# Large or regenerable outputs
+reports/*.pkl
+reports/*_log.txt
+*.log
+/*.txt
+!requirements*.txt
+mlruns/
+mlartifacts/
+
+# Models: keep only what the API needs to serve
+models/*
+!models/xgboost_tuned.joblib
+!models/calibrator.joblib
+!models/decision_policy.json
+
+# Secrets
+.env
+kaggle.json

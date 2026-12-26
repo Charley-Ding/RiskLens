@@ -1,0 +1,6 @@
+# Normalize line endings in the repo; keep Linux endings for files run inside Docker/CI
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.png binary
+*.joblib binary

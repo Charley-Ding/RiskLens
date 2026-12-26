@@ -1,0 +1,200 @@
+{
+  "low_risk_approve": {
+    "pd": 0.0095,
+    "cutoff": 0.38,
+    "decision": "approve",
+    "raised_risk": [
+      {
+        "feature": "revol_bal",
+        "label": "Revolving balance",
+        "value": "794",
+        "effect_log_odds": 0.0831,
+        "text": "Revolving balance (794) raised the estimated risk"
+      },
+      {
+        "feature": "bc_util",
+        "label": "Bankcard utilization",
+        "value": "1.90",
+        "effect_log_odds": 0.0427,
+        "text": "Bankcard utilization (1.90) raised the estimated risk"
+      },
+      {
+        "feature": "num_il_tl",
+        "label": "Installment accounts",
+        "value": "2",
+        "effect_log_odds": 0.0264,
+        "text": "Installment accounts (2) raised the estimated risk"
+      },
+      {
+        "feature": "total_il_high_credit_limit",
+        "label": "Total installment credit limit",
+        "value": "0",
+        "effect_log_odds": 0.0234,
+        "text": "Total installment credit limit (0) raised the estimated risk"
+      }
+    ],
+    "lowered_risk": [
+      {
+        "feature": "fico",
+        "label": "FICO score",
+        "value": "827",
+        "effect_log_odds": -0.8978,
+        "text": "FICO score (827) lowered the estimated risk"
+      },
+      {
+        "feature": "annual_inc",
+        "label": "Annual income",
+        "value": "120,000",
+        "effect_log_odds": -0.4065,
+        "text": "Annual income (120,000) lowered the estimated risk"
+      },
+      {
+        "feature": "mths_since_recent_bc",
+        "label": "Months since newest bankcard opened",
+        "value": "171",
+        "effect_log_odds": -0.1909,
+        "text": "Months since newest bankcard opened (171) lowered the estimated risk"
+      },
+      {
+        "feature": "dti",
+        "label": "Debt-to-income ratio",
+        "value": "0.45",
+        "effect_log_odds": -0.1563,
+        "text": "Debt-to-income ratio (0.45) lowered the estimated risk"
+      }
+    ],
+    "actual_outcome": "repaid"
+  },
+  "borderline": {
+    "pd": 0.3797,
+    "cutoff": 0.38,
+    "decision": "approve",
+    "raised_risk": [
+      {
+        "feature": "fico",
+        "label": "FICO score",
+        "value": "662",
+        "effect_log_odds": 0.2794,
+        "text": "FICO score (662) raised the estimated risk"
+      },
+      {
+        "feature": "annual_inc",
+        "label": "Annual income",
+        "value": "28,000",
+        "effect_log_odds": 0.2742,
+        "text": "Annual income (28,000) raised the estimated risk"
+      },
+      {
+        "feature": "acc_open_past_24mths",
+        "label": "Accounts opened in last 24 months",
+        "value": "10",
+        "effect_log_odds": 0.2605,
+        "text": "Accounts opened in last 24 months (10) raised the estimated risk"
+      },
+      {
+        "feature": "total_bc_limit",
+        "label": "Total bankcard limit",
+        "value": "1,800",
+        "effect_log_odds": 0.2223,
+        "text": "Total bankcard limit (1,800) raised the estimated risk"
+      }
+    ],
+    "lowered_risk": [
+      {
+        "feature": "loan_amnt",
+        "label": "Loan amount",
+        "value": "4,200",
+        "effect_log_odds": -0.2117,
+        "text": "Loan amount (4,200) lowered the estimated risk"
+      },
+      {
+        "feature": "addr_state",
+        "label": "State",
+        "value": "VT",
+        "effect_log_odds": -0.1894,
+        "text": "State (VT) lowered the estimated risk"
+      },
+      {
+        "feature": "revol_util",
+        "label": "Revolving credit utilization",
+        "value": "42.50",
+        "effect_log_odds": -0.0432,
+        "text": "Revolving credit utilization (42.50) lowered the estimated risk"
+      },
+      {
+        "feature": "bc_util",
+        "label": "Bankcard utilization",
+        "value": "69.70",
+        "effect_log_odds": -0.024,
+        "text": "Bankcard utilization (69.70) lowered the estimated risk"
+      }
+    ],
+    "actual_outcome": "defaulted"
+  },
+  "reject": {
+    "pd": 0.5705,
+    "cutoff": 0.38,
+    "decision": "reject",
+    "raised_risk": [
+      {
+        "feature": "loan_amnt",
+        "label": "Loan amount",
+        "value": "28,000",
+        "effect_log_odds": 0.5461,
+        "text": "Loan amount (28,000) raised the estimated risk"
+      },
+      {
+        "feature": "acc_open_past_24mths",
+        "label": "Accounts opened in last 24 months",
+        "value": "12",
+        "effect_log_odds": 0.3684,
+        "text": "Accounts opened in last 24 months (12) raised the estimated risk"
+      },
+      {
+        "feature": "fico",
+        "label": "FICO score",
+        "value": "662",
+        "effect_log_odds": 0.3191,
+        "text": "FICO score (662) raised the estimated risk"
+      },
+      {
+        "feature": "num_tl_op_past_12m",
+        "label": "Accounts opened in last 12 months",
+        "value": "6",
+        "effect_log_odds": 0.2065,
+        "text": "Accounts opened in last 12 months (6) raised the estimated risk"
+      }
+    ],
+    "lowered_risk": [
+      {
+        "feature": "annual_inc",
+        "label": "Annual income",
+        "value": "86,000",
+        "effect_log_odds": -0.1573,
+        "text": "Annual income (86,000) lowered the estimated risk"
+      },
+      {
+        "feature": "addr_state",
+        "label": "State",
+        "value": "TX",
+        "effect_log_odds": -0.0793,
+        "text": "State (TX) lowered the estimated risk"
+      },
+      {
+        "feature": "bc_util",
+        "label": "Bankcard utilization",
+        "value": "84.80",
+        "effect_log_odds": -0.0499,
+        "text": "Bankcard utilization (84.80) lowered the estimated risk"
+      },
+      {
+        "feature": "pct_tl_nvr_dlq",
+        "label": "Share of accounts never delinquent (%)",
+        "value": "89.50",
+        "effect_log_odds": -0.0467,
+        "text": "Share of accounts never delinquent (%) (89.50) lowered the estimated risk"
+      }
+    ],
+    "actual_outcome": "defaulted"
+  }
+}

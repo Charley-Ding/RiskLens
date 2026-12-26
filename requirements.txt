@@ -1,0 +1,9 @@
+# Full environment: training, analysis, serving and tests
+-r requirements-api.txt
+lightgbm==4.7.0
+optuna==5.1.0
+shap==0.54.1
+matplotlib==3.11.2
+kaggle
+httpx==0.29.0
+pytest==9.2.0

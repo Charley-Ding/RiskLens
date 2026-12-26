@@ -1,0 +1,55 @@
+{
+  "xgboost": {
+    "n_estimators": 1263,
+    "best_params": {
+      "max_depth": 4,
+      "learning_rate": 0.013849933734668234,
+      "min_child_weight": 3.0751835640529626,
+      "subsample": 0.746899966801806,
+      "colsample_bytree": 0.4636402369137459,
+      "reg_lambda": 28.574970690852552,
+      "reg_alpha": 5.337443321812983,
+      "gamma": 0.004913318744779524
+    },
+    "fold_aucs": [
+      0.6739566313001981,
+      0.6466647848255089,
+      0.6727969525754316
+    ],
+    "trials_complete": 40,
+    "trials_pruned": 0
+  },
+  "lightgbm": {
+    "n_estimators": 484,
+    "best_params": {
+      "num_leaves": 23,
+      "max_depth": 11,
+      "learning_rate": 0.01202612462043841,
+      "min_child_samples": 23,
+      "subsample": 0.5296627319880499,
+      "colsample_bytree": 0.5396347863410357,
+      "reg_lambda": 6.769471710580508,
+      "reg_alpha": 0.6511197399972202,
+      "min_split_gain": 0.27791258376767186
+    },
+    "fold_aucs": [
+      0.6791258183125628,
+      0.6475984602693096,
+      0.6734266892831879
+    ],
+    "trials_complete": 40,
+    "trials_pruned": 0
+  },
+  "logreg": {
+    "best_params": {
+      "alpha": 53.96408491674137
+    },
+    "fold_aucs": [
+      0.6767317978160121,
+      0.6479025845836336,
+      0.6655019401608115
+    ],
+    "trials_complete": 12,
+    "trials_pruned": 0
+  }
+}
