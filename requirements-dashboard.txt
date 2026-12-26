@@ -1,0 +1,5 @@
+# Dashboard image: serving stack plus UI
+-r requirements-api.txt
+streamlit==1.69.0
+matplotlib==3.11.2
+requests==2.34.2

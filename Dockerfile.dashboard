@@ -1,0 +1,27 @@
+# Streamlit dashboard. Calls the API when API_URL is set, otherwise scores locally.
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements-api.txt requirements-dashboard.txt ./
+RUN pip install -r requirements-dashboard.txt
+
+COPY src/explain.py src/calibration.py src/
+COPY dashboard/ dashboard/
+COPY reports/ reports/
+COPY models/xgboost_tuned.joblib models/calibrator.joblib models/decision_policy.json models/
+
+RUN useradd --create-home appuser
+USER appuser
+
+EXPOSE 8501
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"
+
+CMD ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]

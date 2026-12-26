@@ -31,7 +31,7 @@ EDITABLE = [
     "home_ownership", "purpose", "verification_status", "addr_state",
 ]
 
-st.set_page_config(page_title="Credit Risk Platform", layout="wide")
+st.set_page_config(page_title="RiskLens", layout="wide")
 
 
 @st.cache_resource
@@ -84,7 +84,7 @@ def show_image(name: str, caption: str):
         st.image(str(p), caption=caption)
 
 
-st.title("Credit Risk Platform")
+st.title("RiskLens")
 st.caption("Lending Club default model (XGBoost, borrower data only, 36-month loans) "
            "with profit-based decisions, SHAP explanations and a Home Credit fairness study.")
 

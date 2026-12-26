@@ -1,4 +1,4 @@
-"""FastAPI service for the Lending Club credit model.
+"""RiskLens API: FastAPI service for the Lending Club credit model.
 
 Run locally:
     uvicorn api.main:app --reload
@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Credit Risk API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="RiskLens API", version="1.0.0", lifespan=lifespan)
 
 
 @app.get("/health")

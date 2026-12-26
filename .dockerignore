@@ -1,0 +1,15 @@
+.git
+.venv
+data
+mlruns
+mlartifacts
+mlflow.db
+**/__pycache__
+.pytest_cache
+*.log
+*.txt
+!requirements*.txt
+reports/*.pkl
+reports/*_log.txt
+notebooks
+tests
