@@ -265,8 +265,17 @@ with tab_app:
     sample_scores = [score_cached(json.dumps(s["application"], sort_keys=True))[0] for s in samples]
     st.markdown("Pick a real 2015 applicant, then change any detail to see how the decision moves.")
     idx = st.pills("Applicant", range(len(samples)), default=0, label_visibility="collapsed",
-                   format_func=lambda i: f"#{i + 1} · {sample_scores[i]['pd']:.1%}")
+                   format_func=lambda i: (f"#{i + 1} · "
+                                          f"{'Approve' if sample_scores[i]['decision'] == 'approve' else 'Decline'}"
+                                          f" · {sample_scores[i]['pd']:.1%}"))
     idx = 0 if idx is None else idx
+    n_dec = sum(s["decision"] != "approve" for s in sample_scores)
+    if pol is not None and n_dec:
+        tp_rule = pol[(pol["split"] == "test") & pol["policy"].str.startswith("PD <")].iloc[0]
+        st.caption(f"Samples #1–#12 span the risk range; #13 and #14 were added because the model declines "
+                   f"them (#13 has the lowest declined PD, #14 is near the median declined PD). Only "
+                   f"{1 - tp_rule['approval_rate']:.1%} of 2015 applicants are declined, so {n_dec} in "
+                   f"{len(samples)} overstates how common declines are.")
     base = samples[idx]
     base_result = sample_scores[idx]
     app_data = dict(base["application"])
@@ -354,6 +363,9 @@ with tab_app:
                 st.markdown(f"**Real outcome:** {'repaid' if repaid else 'defaulted'}")
                 st.caption(f"Lending Club approved this loan in 2015, so the outcome is known. RiskLens "
                            f"would have {would} it. Scored by the {source}.")
+            if base.get("selection"):
+                st.caption(f"Why this applicant is shown: {base['selection']}. Chosen by that PD rule only, "
+                           "not by outcome or explanation.")
 
             st.divider()
             st.subheader("Top reasons")

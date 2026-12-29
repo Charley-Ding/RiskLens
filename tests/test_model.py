@@ -45,9 +45,37 @@ def test_calibration_keeps_ranking():
     assert spearmanr(p, cal.predict(p)).statistic > 0.9999
 
 
+def _policy_cutoff() -> float:
+    import json
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[1] / "models/decision_policy.json"
+    return float(json.loads(p.read_text())["cutoff"])
+
+
 def test_decision_matches_cutoff(explainer, samples):
-    for r in explainer.explain(samples):
-        assert r["decision"] == ("approve" if r["pd"] < r["cutoff"] else "reject")
+    # Cutoff read from the policy file, not typed in. Compare unrounded PDs, because
+    # sample #13 sits just above the cutoff (0.440003) and rounds to it.
+    cutoff = _policy_cutoff()
+    assert explainer.cutoff == cutoff
+    _, _, _, pd_cal = explainer.contributions(samples)
+    for r, p in zip(explainer.explain(samples), pd_cal):
+        assert r["cutoff"] == cutoff
+        assert r["decision"] == ("approve" if p < cutoff else "reject")
+
+
+def test_samples_include_declined_applicants(explainer):
+    # Added because all 12 original samples were approved under model v2.
+    # Each added sample must still be declined, and its recorded selection rule must hold.
+    import json
+    from pathlib import Path
+    rows = json.loads((Path(__file__).resolve().parents[1] / "dashboard/sample_applicants.json").read_text())
+    added = [r for r in rows if r.get("selection")]
+    assert len(added) == 2
+    _, _, _, pd_cal = explainer.contributions(pd.DataFrame([r["application"] for r in added]))
+    cutoff = _policy_cutoff()
+    assert (pd_cal >= cutoff).all()
+    assert pd_cal[0] - cutoff < 0.001            # "just above the cutoff"
+    assert pd_cal[1] > pd_cal[0]                 # "near the median declined PD" is higher
 
 
 def test_reasons_have_correct_signs(explainer, samples):

@@ -10,8 +10,13 @@ def test_health(client):
 
 
 def test_model_info(client):
+    import json
+    from pathlib import Path
     body = client.get("/model-info").json()
-    assert "PD <" in body["decision_rule"]
+    cutoff = json.loads((Path(__file__).resolve().parents[1] / "models/decision_policy.json")
+                        .read_text())["cutoff"]
+    # The API's rule must use the cutoff from the policy file (0.44 for model v2)
+    assert body["decision_rule"] == f"approve if calibrated PD < {cutoff}"
     assert "home_ownership" in body["categorical_features"]
 
 
