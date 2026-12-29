@@ -8,8 +8,22 @@ from calibration import PlattCalibrator
 
 def test_model_uses_no_pricing_or_outcome_columns(explainer):
     forbidden = {"int_rate", "grade", "sub_grade", "installment",
-                 "total_pymnt", "recoveries", "loan_status", "default"}
+                 "total_pymnt", "recoveries", "loan_status", "default",
+                 # removed in v2: set after LC's credit decision / fair-lending proxy
+                 "initial_list_status", "addr_state"}
     assert not forbidden & set(explainer.features)
+
+
+def test_model_matches_frozen_choices(explainer):
+    import hashlib
+    import json
+    from pathlib import Path
+    models = Path(__file__).resolve().parents[1] / "models"
+    frozen = json.loads((models / "frozen_choices.json").read_text())
+    assert explainer.features == frozen["model_inputs"]
+    assert explainer.cutoff == frozen["cutoff"]
+    sha = hashlib.sha256((models / "xgboost_tuned.joblib").read_bytes()).hexdigest()
+    assert sha == frozen["model_sha256"]
 
 
 def test_pd_is_a_probability(explainer, samples):

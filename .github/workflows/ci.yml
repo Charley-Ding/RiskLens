@@ -50,7 +50,7 @@ jobs:
             -H "Content-Type: application/json" \
             --data @api/example_request.json -o out.json
           cat out.json
-          python3 -c "import json; r=json.load(open('out.json')); assert abs(r['pd']-0.1771)<1e-3 and r['decision']=='approve', r"
+          python3 -c "import json; r=json.load(open('out.json')); assert abs(r['pd']-0.1587)<1e-3 and r['decision']=='approve', r"
 
       - name: Build dashboard image
         run: docker build -t credit-dashboard -f Dockerfile.dashboard .

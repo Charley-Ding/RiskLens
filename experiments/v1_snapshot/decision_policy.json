@@ -1,0 +1,19 @@
+{
+  "model": "xgboost_tuned.joblib",
+  "calibrator": "calibrator.joblib",
+  "rule": "approve if calibrated PD < cutoff",
+  "cutoff": 0.38,
+  "chosen_on": "validation 2014 realized profit",
+  "primary_rule": "pd_cutoff",
+  "expected_profit": {
+    "economics": "loan_economics.joblib",
+    "rule": "approve if (1-PD)*gain_ratio - PD*loss_ratio > margin",
+    "margin": -0.0225,
+    "chosen_on": "validation 2014 realized profit",
+    "valid_profit_$M": 180.651
+  },
+  "pd_cutoff_rule": {
+    "cutoff": 0.38,
+    "valid_profit_$M": 180.715
+  }
+}

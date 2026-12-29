@@ -5,7 +5,8 @@ def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
-    assert r.json()["n_features"] == 58
+    # Was 58. Model v2 removed Listing Type and State (see docs/model_v2_change.md).
+    assert r.json()["n_features"] == 56
 
 
 def test_model_info(client):
@@ -15,11 +16,14 @@ def test_model_info(client):
 
 
 def test_predict_known_application(client, example_request):
-    # Regression check: a model change that moves this prediction must be deliberate
+    # Regression check: a model change that moves this prediction must be deliberate.
+    # Was 0.1771 with model v1 (58 inputs). Model v2 removed Listing Type and State
+    # and was refit and recalibrated, so the same applicant now scores 0.1587.
+    # Decision (approve) and top reason (loan purpose) are unchanged.
     r = client.post("/predict", json=example_request)
     assert r.status_code == 200
     body = r.json()
-    assert abs(body["pd"] - 0.1771) < 1e-3
+    assert abs(body["pd"] - 0.1587) < 1e-3
     assert body["decision"] == "approve"
     assert body["raised_risk"][0]["feature"] == "purpose"
 
@@ -37,6 +41,12 @@ def test_missing_numeric_fields_are_allowed(client, example_request):
 
 def test_invalid_category_rejected(client, example_request):
     assert client.post("/predict", json=dict(example_request, home_ownership="CASTLE")).status_code == 422
+
+
+def test_removed_inputs_rejected(client, example_request):
+    # State and Listing Type are not model inputs since v2; sending them is an error
+    for field, value in [("addr_state", "CA"), ("initial_list_status", "w")]:
+        assert client.post("/predict", json=dict(example_request, **{field: value})).status_code == 422
 
 
 def test_pricing_field_rejected(client, example_request):

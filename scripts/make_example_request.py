@@ -46,8 +46,8 @@ def main() -> None:
     for k, i in enumerate(picks, 1):
         r = pool.iloc[i]
         samples.append({
-            "name": f"Applicant {k:02d} (PD {r['pd']:.1%}, "
-                    f"{'defaulted' if r['default'] else 'repaid'})",
+            # PD is not stored in the name: it goes stale when the model changes
+            "name": f"Applicant {k:02d} ({'defaulted' if r['default'] else 'repaid'})",
             "actual_outcome": "defaulted" if r["default"] else "repaid",
             "application": to_payload(r, ex),
         })

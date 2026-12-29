@@ -80,6 +80,10 @@ def main() -> None:
     sw_va = sweep(pd_va, prof_va, y_va)
     best = sw_va.loc[sw_va["profit_total"].idxmax()]
     cutoff = float(best["cutoff"])
+    from freeze_choices import FROZEN, check
+    if FROZEN.exists():
+        check(cutoff, float(cal.lr.coef_[0, 0]), float(cal.lr.intercept_[0]))
+        print("Cutoff and calibration match models/frozen_choices.json")
     print(f"\nChosen cutoff on validation: approve if calibrated PD < {cutoff:.3f}")
 
     # Apply to test once

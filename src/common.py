@@ -19,13 +19,24 @@ def load_split(name: str) -> pd.DataFrame:
     return pd.read_pickle(PROCESSED / f"{name}.pkl")
 
 
+# Columns kept in the processed data (and monitored) but not used by the model.
+# Decided in experiments/ablation.py, compared on 2014 validation data only.
+MODEL_EXCLUDED = {
+    "initial_list_status": "Listing type is set by Lending Club after its credit decision "
+                           "(whole vs. fractional sale); it describes funding, not the applicant.",
+    "addr_state": "State can act as a proxy for protected characteristics (fair-lending risk). "
+                  "Removing it does not by itself make the model fair.",
+}
+
+
 def feature_lists(cfg: dict, with_grade: bool) -> tuple[list[str], list[str]]:
-    """Return (numeric, categorical). with_grade adds LC's grade and int_rate.
+    """Return (numeric, categorical) model inputs. with_grade adds LC's grade and int_rate.
 
     installment is never used: it is a formula of loan_amnt, int_rate and term.
+    Columns in MODEL_EXCLUDED are never used.
     """
-    numeric = list(cfg["numeric"])
-    categorical = list(cfg["categorical"])
+    numeric = [c for c in cfg["numeric"] if c not in MODEL_EXCLUDED]
+    categorical = [c for c in cfg["categorical"] if c not in MODEL_EXCLUDED]
     if with_grade:
         numeric.append("int_rate")
         categorical += ["grade", "sub_grade"]

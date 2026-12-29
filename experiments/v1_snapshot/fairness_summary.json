@@ -1,0 +1,61 @@
+{
+  "gender": {
+    "single_cutoff": {
+      "approval_gap": 0.08053974723700918,
+      "min_approval_ratio": 0.9080142701870116,
+      "false_rejection_gap": 0.06737228733576857,
+      "missed_default_gap": 0.11349646735823044,
+      "approval_rate": 0.8480699814640175,
+      "default_rate_approved": 0.05272441427968864,
+      "false_rejection_rate": 0.1260944160461291,
+      "missed_default_rate": 0.553877139979859
+    },
+    "equal_opportunity": {
+      "approval_gap": 0.011870937662733061,
+      "min_approval_ratio": 0.9860817327884172,
+      "false_rejection_gap": 0.0034455265505709265,
+      "missed_default_gap": 0.002936552117689617,
+      "approval_rate": 0.8488504438880037,
+      "default_rate_approved": 0.05367199172508907,
+      "false_rejection_rate": 0.12616516617436369,
+      "missed_default_rate": 0.5643504531722054,
+      "cutoffs": {
+        "M": 0.16603071115895954,
+        "F": 0.12801991644571972
+      }
+    }
+  },
+  "age_band": {
+    "single_cutoff": {
+      "approval_gap": 0.34977520380777793,
+      "min_approval_ratio": 0.628413139753855,
+      "false_rejection_gap": 0.31299160736397463,
+      "missed_default_gap": 0.48524521208775323,
+      "approval_rate": 0.8480699814640175,
+      "default_rate_approved": 0.05272441427968864,
+      "false_rejection_rate": 0.1260944160461291,
+      "missed_default_rate": 0.553877139979859
+    },
+    "equal_opportunity": {
+      "approval_gap": 0.026201369012137432,
+      "min_approval_ratio": 0.9695483748883265,
+      "false_rejection_gap": 0.013432472941559997,
+      "missed_default_gap": 0.061799398247996296,
+      "approval_rate": 0.8502975512991447,
+      "default_rate_approved": 0.0543455397265513,
+      "false_rejection_rate": 0.12529847710348976,
+      "missed_default_rate": 0.5724068479355489,
+      "cutoffs": {
+        "45-54": 0.12444899620081462,
+        "35-44": 0.13849159326623348,
+        "25-34": 0.18342203362516457,
+        "55+": 0.09368409589434466,
+        "<25": 0.24668091136028433
+      }
+    }
+  },
+  "proxy_auc": {
+    "gender_M": 0.8969402508580475,
+    "age_55_plus": 0.9734419556586316
+  }
+}

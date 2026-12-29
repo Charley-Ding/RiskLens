@@ -50,7 +50,6 @@ FIELD_GROUPS = {
         ("home_ownership", "Home ownership", "pills", {}, None),
         ("verification_status", "Income verification", "pills", {},
          "Whether Lending Club checked the stated income."),
-        ("addr_state", "State", "pills_expander", {}, None),
     ],
     "Credit": [
         ("fico", "FICO score", "slider_int", dict(min_value=640, max_value=850), None),
@@ -208,6 +207,7 @@ st.title("RiskLens")
 st.markdown("Predicts whether a Lending Club personal loan will default, approves or declines it with a "
             "profit-based cutoff, and explains each decision. Results are on 2015 loans the model never "
             "saw during training.")
+st.caption("A historical study of Lending Club loans issued 2007–2015. Not a live lending system.")
 
 main_cols = st.columns([1, 1, 1, 0.08, 1.3], vertical_alignment="top")
 if fm is not None:
@@ -240,7 +240,9 @@ with st.expander("About this project"):
     st.markdown("""
 - **Data:** 619,000 Lending Club 36-month loans issued 2007–2015. Trained on 2007–2013, cutoff chosen on
   2014, tested once on 2015.
-- **Model:** XGBoost on application-time information, recalibrated on 2014 loans.
+- **Model:** XGBoost on 56 application-time inputs, recalibrated on 2014 loans. State and listing
+  type are not used (listing type is set after Lending Club's credit decision; state is a fair-lending
+  proxy risk). Hyperparameters were tuned on the earlier 58-input model and not re-tuned.
 - **Decisions:** approve if the probability of default is below the cutoff chosen to maximize 2014 profit.
 - **Explanations:** SHAP values for every decision.
 - **Fairness:** a separate Home Credit study of gaps by gender and age.
@@ -428,7 +430,8 @@ with tab_perf:
                     line=dict(color=color, width=2.5), customdata=g["approval_rate"],
                     hovertemplate="Cutoff %{x:.1%}<br>Profit $%{y:.1f}M<br>Approved %{customdata:.1%}"
                                   "<extra></extra>"))
-            fig.add_vline(x=0.38, line_dash="dash", line_color=BAD, annotation_text="Chosen: 38%")
+            chosen = decision_policy()["cutoff"]
+            fig.add_vline(x=chosen, line_dash="dash", line_color=BAD, annotation_text=f"Chosen: {chosen:.0%}")
             fig.update_layout(title="Profit at Each Approval Cutoff",
                               xaxis_title="Approve If Probability of Default Is Below",
                               yaxis_title="Profit ($M)", xaxis_tickformat=".0%", height=400,
@@ -599,8 +602,12 @@ with tab_mon:
 
         def month_note(r):
             parts = []
-            if r["max_feature_psi"] > 0.10 and r["month"] in top_feat:
-                parts.append(f"{label(top_feat[r['month']])} shifted (PSI {r['max_feature_psi']:.2f})")
+            if r["max_feature_psi"] > 0.10 and pd.notna(r.get("top_input")):
+                parts.append(f"model input {label(r['top_input']).lower()} shifted "
+                             f"(PSI {r['max_feature_psi']:.2f})")
+            if r.get("loan_mix_psi", 0) > 0.10:
+                parts.append(f"loan mix changed: listing type, not a model input "
+                             f"(PSI {r['loan_mix_psi']:.2f})")
             if r["calibration_gap"] > 0.01:
                 parts.append(f"defaults {r['calibration_gap'] * 100:.1f} pts above prediction")
             if r["score_psi"] > 0.10:
@@ -615,7 +622,8 @@ with tab_mon:
             "Actual Default Rate": mon["default_rate"],
             "Gap": mon["calibration_gap"],
             "AUC": mon["auc"],
-            "Largest Feature Shift": mon["max_feature_psi"],
+            "Largest Model-Input Shift": mon["max_feature_psi"],
+            "Loan Mix Shift (Not an Input)": mon["loan_mix_psi"],
             "What Changed": mon.apply(month_note, axis=1),
         })
         status_colors = {"OK": "#D7F0EC", "Warning": "#FBEBD0", "Alert": "#F7D6DA"}
@@ -623,16 +631,17 @@ with tab_mon:
         st.dataframe(
             tbl.style.map(lambda v: f"background-color: {status_colors.get(v, '')}", subset=["Status"])
                .format({"Loans": "{:,}", "Predicted Default Rate": "{:.1%}", "Actual Default Rate": "{:.1%}",
-                        "Gap": "{:+.1%}", "AUC": "{:.3f}", "Largest Feature Shift": "{:.2f}"}),
+                        "Gap": "{:+.1%}", "AUC": "{:.3f}", "Largest Model-Input Shift": "{:.2f}",
+                        "Loan Mix Shift (Not an Input)": "{:.2f}"}),
             width="stretch", hide_index=True)
-        st.info("**Why did December trigger an alert?** The input that shifted is **Listing Type**, "
-                "which records who bought the loan from Lending Club. A *whole loan* is sold in one piece "
+        st.info("**Why did December trigger an alert?** The trigger was a **change in loan mix**, not a model "
+                "input: **listing type**, which records who bought the loan from Lending Club. A *whole loan* is sold in one piece "
                 "to a large investor such as a bank or fund; a *fractional loan* is split into small pieces "
                 "for individual investors. Whole loans grew from 48% of loans in 2014 to 80% by "
                 "December 2015 as large investors took over the platform. Whole loans also defaulted less "
                 "often (13.3% vs. 17.1% in 2015), so the mix of borrowers changed. The model's ranking held "
-                "up all year, but it predicted fewer defaults than actually happened, which in practice "
-                "would have triggered a recalibration.")
+                "up all year, but it predicted fewer defaults than actually happened (1.9 pts in December, "
+                "just under the 2-pt alert line), which in practice would have triggered a recalibration.")
         top = read_csv("monitoring_top_drift.csv")
         if top is not None:
             with st.expander("Inputs With the Largest Shifts"):

@@ -1,36 +1,40 @@
 {
   "low_risk_approve": {
-    "pd": 0.0095,
-    "cutoff": 0.38,
+    "pd": 0.0089,
+    "cutoff": 0.44,
     "decision": "approve",
     "raised_risk": [
       {
         "feature": "revol_bal",
-        "label": "Revolving balance",
-        "value": "794",
-        "effect_log_odds": 0.0831,
-        "text": "Revolving balance (794) raised the estimated risk"
+        "label": "Credit card balance",
+        "value": "$794",
+        "effect_log_odds": 0.1063,
+        "why": "past borrowers with similar values and similar applications had higher default rates",
+        "text": "Credit card balance ($794) raised the estimated risk: past borrowers with similar values and similar applications had higher default rates."
       },
       {
         "feature": "bc_util",
-        "label": "Bankcard utilization",
-        "value": "1.90",
-        "effect_log_odds": 0.0427,
-        "text": "Bankcard utilization (1.90) raised the estimated risk"
+        "label": "Bank card utilization",
+        "value": "1.9%",
+        "effect_log_odds": 0.0537,
+        "why": "this value usually signals low risk, but combined with the rest of this application the model found it raised the risk",
+        "text": "Bank card utilization (1.9%) raised the estimated risk: this value usually signals low risk, but combined with the rest of this application the model found it raised the risk."
+      },
+      {
+        "feature": "num_bc_tl",
+        "label": "Credit card accounts",
+        "value": "2",
+        "effect_log_odds": 0.0306,
+        "why": "past borrowers with similar values and similar applications had higher default rates",
+        "text": "Credit card accounts (2) raised the estimated risk: past borrowers with similar values and similar applications had higher default rates."
       },
       {
         "feature": "num_il_tl",
-        "label": "Installment accounts",
+        "label": "Installment loans",
         "value": "2",
-        "effect_log_odds": 0.0264,
-        "text": "Installment accounts (2) raised the estimated risk"
-      },
-      {
-        "feature": "total_il_high_credit_limit",
-        "label": "Total installment credit limit",
-        "value": "0",
-        "effect_log_odds": 0.0234,
-        "text": "Total installment credit limit (0) raised the estimated risk"
+        "effect_log_odds": 0.0304,
+        "why": "past borrowers with similar values and similar applications had higher default rates",
+        "text": "Installment loans (2) raised the estimated risk: past borrowers with similar values and similar applications had higher default rates."
       }
     ],
     "lowered_risk": [
@@ -38,161 +42,181 @@
         "feature": "fico",
         "label": "FICO score",
         "value": "827",
-        "effect_log_odds": -0.8978,
-        "text": "FICO score (827) lowered the estimated risk"
+        "effect_log_odds": -0.901,
+        "why": "a high score means a strong record of paying past debts on time",
+        "text": "FICO score (827) lowered the estimated risk: a high score means a strong record of paying past debts on time."
       },
       {
         "feature": "annual_inc",
         "label": "Annual income",
-        "value": "120,000",
-        "effect_log_odds": -0.4065,
-        "text": "Annual income (120,000) lowered the estimated risk"
+        "value": "$120,000",
+        "effect_log_odds": -0.4234,
+        "why": "a higher income makes the monthly payment easier to cover",
+        "text": "Annual income ($120,000) lowered the estimated risk: a higher income makes the monthly payment easier to cover."
       },
       {
         "feature": "mths_since_recent_bc",
-        "label": "Months since newest bankcard opened",
-        "value": "171",
-        "effect_log_odds": -0.1909,
-        "text": "Months since newest bankcard opened (171) lowered the estimated risk"
+        "label": "Months since newest credit card",
+        "value": "171 months",
+        "effect_log_odds": -0.1774,
+        "why": "no new credit cards recently, so there is little new debt",
+        "text": "Months since newest credit card (171 months) lowered the estimated risk: no new credit cards recently, so there is little new debt."
       },
       {
         "feature": "dti",
         "label": "Debt-to-income ratio",
-        "value": "0.45",
-        "effect_log_odds": -0.1563,
-        "text": "Debt-to-income ratio (0.45) lowered the estimated risk"
+        "value": "0.5%",
+        "effect_log_odds": -0.1441,
+        "why": "only a small share of income goes to other debts",
+        "text": "Debt-to-income ratio (0.5%) lowered the estimated risk: only a small share of income goes to other debts."
       }
     ],
     "actual_outcome": "repaid"
   },
   "borderline": {
-    "pd": 0.3797,
-    "cutoff": 0.38,
-    "decision": "approve",
+    "pd": 0.4402,
+    "cutoff": 0.44,
+    "decision": "reject",
     "raised_risk": [
+      {
+        "feature": "total_bc_limit",
+        "label": "Total credit card limit",
+        "value": "$0",
+        "effect_log_odds": 0.327,
+        "why": "low card limits usually mean other lenders have trusted this borrower with less so far",
+        "text": "Total credit card limit ($0) raised the estimated risk: low card limits usually mean other lenders have trusted this borrower with less so far."
+      },
+      {
+        "feature": "bc_open_to_buy",
+        "label": "Unused credit card limit",
+        "value": "$0",
+        "effect_log_odds": 0.3004,
+        "why": "little unused credit leaves a thin cushion for emergencies",
+        "text": "Unused credit card limit ($0) raised the estimated risk: little unused credit leaves a thin cushion for emergencies."
+      },
       {
         "feature": "fico",
         "label": "FICO score",
-        "value": "662",
-        "effect_log_odds": 0.2794,
-        "text": "FICO score (662) raised the estimated risk"
+        "value": "672",
+        "effect_log_odds": 0.2758,
+        "why": "a lower score means a weaker record of paying past debts on time",
+        "text": "FICO score (672) raised the estimated risk: a lower score means a weaker record of paying past debts on time."
       },
       {
-        "feature": "annual_inc",
-        "label": "Annual income",
-        "value": "28,000",
-        "effect_log_odds": 0.2742,
-        "text": "Annual income (28,000) raised the estimated risk"
-      },
-      {
-        "feature": "acc_open_past_24mths",
-        "label": "Accounts opened in last 24 months",
-        "value": "10",
-        "effect_log_odds": 0.2605,
-        "text": "Accounts opened in last 24 months (10) raised the estimated risk"
-      },
-      {
-        "feature": "total_bc_limit",
-        "label": "Total bankcard limit",
-        "value": "1,800",
-        "effect_log_odds": 0.2223,
-        "text": "Total bankcard limit (1,800) raised the estimated risk"
+        "feature": "loan_amnt",
+        "label": "Loan amount",
+        "value": "$17,000",
+        "effect_log_odds": 0.1902,
+        "why": "a larger loan means a larger monthly payment",
+        "text": "Loan amount ($17,000) raised the estimated risk: a larger loan means a larger monthly payment."
       }
     ],
     "lowered_risk": [
       {
-        "feature": "loan_amnt",
-        "label": "Loan amount",
-        "value": "4,200",
-        "effect_log_odds": -0.2117,
-        "text": "Loan amount (4,200) lowered the estimated risk"
+        "feature": "annual_inc",
+        "label": "Annual income",
+        "value": "$90,000",
+        "effect_log_odds": -0.2726,
+        "why": "a higher income makes the monthly payment easier to cover",
+        "text": "Annual income ($90,000) lowered the estimated risk: a higher income makes the monthly payment easier to cover."
       },
       {
-        "feature": "addr_state",
-        "label": "State",
-        "value": "VT",
-        "effect_log_odds": -0.1894,
-        "text": "State (VT) lowered the estimated risk"
+        "feature": "pct_tl_nvr_dlq",
+        "label": "Accounts never paid late",
+        "value": "83%",
+        "effect_log_odds": -0.0528,
+        "why": "this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk",
+        "text": "Accounts never paid late (83%) lowered the estimated risk: this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk."
+      },
+      {
+        "feature": "credit_hist_months",
+        "label": "Credit history length",
+        "value": "97 months",
+        "effect_log_odds": -0.0428,
+        "why": "this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk",
+        "text": "Credit history length (97 months) lowered the estimated risk: this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk."
       },
       {
         "feature": "revol_util",
-        "label": "Revolving credit utilization",
-        "value": "42.50",
-        "effect_log_odds": -0.0432,
-        "text": "Revolving credit utilization (42.50) lowered the estimated risk"
-      },
-      {
-        "feature": "bc_util",
-        "label": "Bankcard utilization",
-        "value": "69.70",
-        "effect_log_odds": -0.024,
-        "text": "Bankcard utilization (69.70) lowered the estimated risk"
+        "label": "Credit card utilization",
+        "value": "46%",
+        "effect_log_odds": -0.0316,
+        "why": "most of the credit card limit is unused",
+        "text": "Credit card utilization (46%) lowered the estimated risk: most of the credit card limit is unused."
       }
     ],
     "actual_outcome": "defaulted"
   },
   "reject": {
-    "pd": 0.5705,
-    "cutoff": 0.38,
+    "pd": 0.6106,
+    "cutoff": 0.44,
     "decision": "reject",
     "raised_risk": [
       {
         "feature": "loan_amnt",
         "label": "Loan amount",
-        "value": "28,000",
-        "effect_log_odds": 0.5461,
-        "text": "Loan amount (28,000) raised the estimated risk"
+        "value": "$28,000",
+        "effect_log_odds": 0.5536,
+        "why": "a larger loan means a larger monthly payment",
+        "text": "Loan amount ($28,000) raised the estimated risk: a larger loan means a larger monthly payment."
       },
       {
         "feature": "acc_open_past_24mths",
-        "label": "Accounts opened in last 24 months",
+        "label": "Accounts opened (last 24 months)",
         "value": "12",
-        "effect_log_odds": 0.3684,
-        "text": "Accounts opened in last 24 months (12) raised the estimated risk"
+        "effect_log_odds": 0.3831,
+        "why": "opening many accounts recently is linked to higher default rates",
+        "text": "Accounts opened (last 24 months) (12) raised the estimated risk: opening many accounts recently is linked to higher default rates."
       },
       {
         "feature": "fico",
         "label": "FICO score",
         "value": "662",
-        "effect_log_odds": 0.3191,
-        "text": "FICO score (662) raised the estimated risk"
+        "effect_log_odds": 0.3255,
+        "why": "a lower score means a weaker record of paying past debts on time",
+        "text": "FICO score (662) raised the estimated risk: a lower score means a weaker record of paying past debts on time."
       },
       {
         "feature": "num_tl_op_past_12m",
-        "label": "Accounts opened in last 12 months",
+        "label": "Accounts opened (last 12 months)",
         "value": "6",
-        "effect_log_odds": 0.2065,
-        "text": "Accounts opened in last 12 months (6) raised the estimated risk"
+        "effect_log_odds": 0.2232,
+        "why": "opening many accounts recently is linked to higher default rates",
+        "text": "Accounts opened (last 12 months) (6) raised the estimated risk: opening many accounts recently is linked to higher default rates."
       }
     ],
     "lowered_risk": [
       {
         "feature": "annual_inc",
         "label": "Annual income",
-        "value": "86,000",
-        "effect_log_odds": -0.1573,
-        "text": "Annual income (86,000) lowered the estimated risk"
-      },
-      {
-        "feature": "addr_state",
-        "label": "State",
-        "value": "TX",
-        "effect_log_odds": -0.0793,
-        "text": "State (TX) lowered the estimated risk"
+        "value": "$86,000",
+        "effect_log_odds": -0.1765,
+        "why": "a higher income makes the monthly payment easier to cover",
+        "text": "Annual income ($86,000) lowered the estimated risk: a higher income makes the monthly payment easier to cover."
       },
       {
         "feature": "bc_util",
-        "label": "Bankcard utilization",
-        "value": "84.80",
-        "effect_log_odds": -0.0499,
-        "text": "Bankcard utilization (84.80) lowered the estimated risk"
+        "label": "Bank card utilization",
+        "value": "84.8%",
+        "effect_log_odds": -0.0632,
+        "why": "this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk",
+        "text": "Bank card utilization (84.8%) lowered the estimated risk: this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk."
       },
       {
         "feature": "pct_tl_nvr_dlq",
-        "label": "Share of accounts never delinquent (%)",
-        "value": "89.50",
-        "effect_log_odds": -0.0467,
-        "text": "Share of accounts never delinquent (%) (89.50) lowered the estimated risk"
+        "label": "Accounts never paid late",
+        "value": "89.5%",
+        "effect_log_odds": -0.0496,
+        "why": "this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk",
+        "text": "Accounts never paid late (89.5%) lowered the estimated risk: this value usually signals high risk, but combined with the rest of this application the model found it lowered the risk."
+      },
+      {
+        "feature": "num_bc_sats",
+        "label": "Credit cards in good standing",
+        "value": "2",
+        "effect_log_odds": -0.0291,
+        "why": "past borrowers with similar values and similar applications had lower default rates",
+        "text": "Credit cards in good standing (2) lowered the estimated risk: past borrowers with similar values and similar applications had lower default rates."
       }
     ],
     "actual_outcome": "defaulted"

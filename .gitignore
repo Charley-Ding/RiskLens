@@ -23,6 +23,7 @@ models/*
 !models/calibrator.joblib
 !models/decision_policy.json
 !models/feature_reference.json
+!models/frozen_choices.json
 
 # Secrets
 .env
