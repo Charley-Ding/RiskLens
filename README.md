@@ -4,8 +4,6 @@
 
 **[Try the live app](https://risklens-credit.streamlit.app/)**
 
-![RiskLens Applicant tab](docs/applicant_tab.png)
-
 RiskLens predicts whether a Lending Club personal loan will default, approves or declines it with a
 profit-based cutoff, and explains each decision in plain language. A separate study on Home Credit
 data measures how approval errors differ by gender and age.
