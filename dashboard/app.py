@@ -126,6 +126,16 @@ def note(text: str):
     st.markdown(f"<p class='rl-muted'>{text}</p>", unsafe_allow_html=True)
 
 
+def fmt_pd(result: dict) -> str:
+    """PD for display. If a declined PD would round to the cutoff, say 'just over'
+    instead, so '44.0%' never appears next to a decline at a 44% cutoff.
+    Display only: the PD, cutoff and decision are unchanged."""
+    shown = f"{result['pd']:.1%}"
+    if result["decision"] != "approve" and shown == f"{result['cutoff']:.1%}":
+        return f"just over {result['cutoff']:.0%}"
+    return shown
+
+
 def sentence(s: str) -> str:
     return s[:1].upper() + s[1:] + ("" if s.endswith(".") else ".")
 
@@ -264,16 +274,19 @@ with tab_app:
     levels = get_explainer().levels
     sample_scores = [score_cached(json.dumps(s["application"], sort_keys=True))[0] for s in samples]
     st.markdown("Pick a real 2015 applicant, then change any detail to see how the decision moves.")
-    idx = st.pills("Applicant", range(len(samples)), default=0, label_visibility="collapsed",
-                   format_func=lambda i: (f"#{i + 1} · "
+    # Buttons in order of current-model risk; numbers follow that order.
+    # idx stays the stored sample's position, so stored data and widget keys don't change.
+    order = sorted(range(len(samples)), key=lambda i: sample_scores[i]["pd"])
+    rank = {i: r + 1 for r, i in enumerate(order)}
+    idx = st.pills("Applicant", order, default=order[0], label_visibility="collapsed",
+                   format_func=lambda i: (f"#{rank[i]} · "
                                           f"{'Approve' if sample_scores[i]['decision'] == 'approve' else 'Decline'}"
-                                          f" · {sample_scores[i]['pd']:.1%}"))
-    idx = 0 if idx is None else idx
+                                          f" · {fmt_pd(sample_scores[i])}"))
+    idx = order[0] if idx is None else idx
     n_dec = sum(s["decision"] != "approve" for s in sample_scores)
     if pol is not None and n_dec:
         tp_rule = pol[(pol["split"] == "test") & pol["policy"].str.startswith("PD <")].iloc[0]
-        st.caption(f"Samples #1–#12 span the risk range; #13 and #14 were added because the model declines "
-                   f"them (#13 has the lowest declined PD, #14 is near the median declined PD). Only "
+        st.caption(f"The {n_dec} declined examples were added on purpose; only "
                    f"{1 - tp_rule['approval_rate']:.1%} of 2015 applicants are declined, so {n_dec} in "
                    f"{len(samples)} overstates how common declines are.")
     base = samples[idx]
@@ -341,7 +354,7 @@ with tab_app:
                         f"{style.status_label('Approve' if approved else 'Decline', 'approve' if approved else 'decline')}"
                         f"</div>", unsafe_allow_html=True)
             delta = result["pd"] - base_result["pd"]
-            st.metric("Probability of default", f"{result['pd']:.1%}",
+            st.metric("Probability of default", fmt_pd(result),
                       delta=(f"{delta * 100:+.1f} pts vs. original applicant" if abs(delta) > 1e-6 else None),
                       delta_color="off")
             st.markdown(risk_bar(result["pd"], result["cutoff"]), unsafe_allow_html=True)
@@ -357,7 +370,7 @@ with tab_app:
                             f"{'repaid' if repaid else 'defaulted'}")
                 st.caption(f"You edited: {', '.join(edited)}. The scores above are for the edited "
                            f"application, which never existed, so it has no real outcome. The original "
-                           f"application scored {base_result['pd']:.1%} and RiskLens would have {would} it. "
+                           f"application scored {fmt_pd(base_result)} and RiskLens would have {would} it. "
                            f"Scored by the {source}.")
             else:
                 st.markdown(f"**Real outcome:** {'repaid' if repaid else 'defaulted'}")
