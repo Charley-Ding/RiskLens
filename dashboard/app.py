@@ -788,104 +788,139 @@ with tab_fair:
 
 # ---------------- Monitoring ----------------
 with tab_mon:
-    st.subheader("Is the Model Still Working as Expected?")
-    note("Each month of 2015 is compared with 2014, the year the cutoff and calibration were set on. "
-         "Changes in who applies can be checked on the day of application. Checking accuracy needs "
-         "outcomes, which take up to 3 years for these loans, so those charts look back after the fact.")
-    with st.expander("How to read this page"):
-        st.markdown("""
-- **PSI (population stability index)** measures how much a distribution has shifted compared with 2014.
-  Below 0.10 is stable, 0.10–0.25 is a moderate shift, and above 0.25 is a large shift.
-- **Score shift** compares the model's risk predictions. **Largest feature shift** is the input that
-  changed most that month.
-- **Gap** is the actual default rate minus the predicted rate. A positive gap means the model
-  predicted fewer defaults than happened.
-- **Status:** *Alert* if a shift is above 0.25 or the gap is above 2 points; *Warning* if a shift is
-  above 0.10 or the gap is above 1 point.
-""")
     summ = read_json("monitoring_summary.json")
-    fpsi = read_csv("monitoring_feature_psi.csv")
-    if summ is not None and mon is not None:
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Months With Alerts", f"{summ['months_alert']} of {summ['months']}")
-        c2.metric("Months With Warnings", f"{summ['months_warn']} of {summ['months']}")
-        c3.metric("2014 Reference AUC", f"{summ['reference_auc']:.3f}")
+    if summ is None or mon is None:
+        st.info("Run python src/monitor.py to create the monitoring reports.")
+    else:
+        from plotly.subplots import make_subplots
 
         m = mon.copy()
-        m["month"] = pd.to_datetime(m["month"])
-        c4, c5 = st.columns(2)
-        with c4:
-            st.plotly_chart(line_fig(m, "month", {"score_psi": ("Score Shift", BRAND),
-                                                  "max_feature_psi": ("Largest Feature Shift", WARN)},
-                                     "Change in Applicants (PSI vs. 2014)", yfmt=".2f",
-                                     hlines=[(0.10, "Warning", WARN), (0.25, "Alert", BAD)]),
+        m["month_dt"] = pd.to_datetime(m["month"])
+        th = summ["thresholds"]
+        ref_auc = summ["reference_auc"]
+        over_warn_gap = int((m["calibration_gap"].abs() > th["calibration_warn"]).sum())
+        alert_months = m[m["status"] == "alert"]["month_dt"].dt.strftime("%B").tolist()
+        st.markdown(
+            f"**Takeaway:** across 2015, no model input shifted past PSI {th['psi_warn']:.2f} and monthly AUC "
+            f"stayed between {m['auc'].min():.3f} and {m['auc'].max():.3f} (2014: {ref_auc:.3f}), but actual "
+            f"defaults ran above predictions every month, by more than "
+            f"{th['calibration_warn'] * 100:.0f} pt in {over_warn_gap} of {len(m)}. The only alert "
+            f"({', '.join(alert_months) or 'none'}) came from a change in loan mix, not a model input.")
+        st.caption("Each 2015 month is compared with 2014, when the cutoff and calibration were set. Input shifts "
+                   "can be checked on the day of application; default rates need outcomes, which take up to "
+                   "3 years for these loans, so those rows look back after the fact.")
+
+        # ---- Main chart: two stacked panels, shared month axis ----
+        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12,
+                            subplot_titles=("Change vs. 2014 (PSI)", "Predicted vs. actual default rate"))
+        for col, name, color, dash in [("score_psi", "Risk scores", style.PRIMARY, "solid"),
+                                       ("max_feature_psi", "Largest model-input shift", "#5B8DB8", "solid"),
+                                       ("loan_mix_psi", "Listing type (loan mix, not a model input)",
+                                        style.SECONDARY, "dot")]:
+            fig.add_trace(go.Scatter(x=m["month_dt"], y=m[col], name=name, mode="lines+markers",
+                                     line=dict(color=color, width=2.2, dash=dash), legendgroup="psi",
+                                     hovertemplate=f"{name}<br>%{{x|%b %Y}}: PSI %{{y:.3f}}<extra></extra>"),
+                          row=1, col=1)
+        for y, text in [(th["psi_warn"], "Warning 0.10"), (th["psi_alert"], "Alert 0.25")]:
+            fig.add_hline(y=y, line_dash="dash", line_color=style.LIGHT, line_width=1, row=1, col=1,
+                          annotation_text=text, annotation_position="top left", annotation_font_size=11)
+        for col, name, color, dash in [("mean_pd", "Predicted (recalibrated)", style.PRIMARY, "solid"),
+                                       ("default_rate", "Actual", style.TEXT, "dot")]:
+            fig.add_trace(go.Scatter(x=m["month_dt"], y=m[col], name=name, mode="lines+markers",
+                                     line=dict(color=color, width=2.2, dash=dash), legendgroup="dr",
+                                     hovertemplate=f"{name}<br>%{{x|%b %Y}}: %{{y:.1%}}<extra></extra>"),
+                          row=2, col=1)
+        fig.update_yaxes(title_text="PSI", tickformat=".2f", row=1, col=1)
+        fig.update_yaxes(title_text="Default rate", tickformat=".0%", row=2, col=1)
+        fig.update_xaxes(dtick="M1", tickformat="%b", row=2, col=1)
+        fig.update_layout(height=620, legend=dict(orientation="h", y=-0.08, yanchor="top"),
+                          margin=dict(t=40))
+        fig.update_annotations(font_size=13, selector=dict(text="Change vs. 2014 (PSI)"))
+        st.plotly_chart(fig, width="stretch")
+        st.caption("PSI below 0.10 is stable, 0.10–0.25 a moderate shift, above 0.25 a large shift. Predicted "
+                   "default rates use the recalibrated model that makes decisions.")
+
+        dec = m[m["status"] == "alert"]
+        if len(dec):
+            r = dec.iloc[-1]
+            st.markdown(f"**Why {r['month_dt']:%B} raised an alert.** Listing type, which is monitored but not a "
+                        f"model input, shifted with PSI {r['loan_mix_psi']:.2f}. It records whether Lending Club "
+                        "sold a loan whole to one large investor or in fractions to individuals. Whole loans grew "
+                        "from 48% of loans in 2014 to 80% by December 2015, and they defaulted less often (13.3% "
+                        "vs. 17.1% in 2015), so the mix of loans changed. The calibration gap that month was "
+                        f"{r['calibration_gap'] * 100:+.1f} pts, just under the "
+                        f"{th['calibration_alert'] * 100:.0f}-pt alert line. That justifies reviewing calibration; "
+                        "it does not by itself mean recalibration was needed.")
+
+        # ---- Details ----
+        with st.expander("Month by month"):
+            import re
+
+            def note_for(r):
+                if not isinstance(r["reasons"], str) or not r["reasons"]:
+                    return "No triggers"
+                t = r["reasons"].replace("ALERT ", "Alert: ").replace("warning ", "Warning: ")
+                if isinstance(r["top_input"], str):
+                    t = t.replace(r["top_input"], label(r["top_input"]).lower())
+                # calibration gap is stored as a fraction; show pts like the Gap column
+                return re.sub(r"calibration gap ([+-]?\d*\.\d+)",
+                              lambda g: f"calibration gap {float(g.group(1)) * 100:+.1f} pts", t)
+
+            tbl = pd.DataFrame({
+                "Month": m["month_dt"].dt.strftime("%b %Y"),
+                "Status": m["status"].map({"ok": "OK", "warn": "Warning", "alert": "Alert"}),
+                "Loans": m["n"],
+                "Predicted": m["mean_pd"], "Actual": m["default_rate"], "Gap (pts)": m["calibration_gap"] * 100,
+                "AUC": m["auc"],
+                "Largest input shift": m["max_feature_psi"],
+                "Loan mix shift": m["loan_mix_psi"],
+                "Triggers": m.apply(note_for, axis=1),
+            })
+            status_color = {"OK": style.APPROVE, "Warning": style.WARN, "Alert": style.DECLINE}
+            st.dataframe(
+                tbl.style.map(lambda v: f"color: {status_color.get(v, '')}; font-weight: 600"
+                              if v in status_color else "", subset=["Status"])
+                   .format({"Loans": "{:,}", "Predicted": "{:.1%}", "Actual": "{:.1%}", "Gap (pts)": "{:+.1f}",
+                            "AUC": "{:.3f}", "Largest input shift": "{:.3f}", "Loan mix shift": "{:.3f}"}),
+                width="stretch", hide_index=True,
+                column_config={
+                    "Triggers": st.column_config.TextColumn(width="large"),
+                    "Largest input shift": st.column_config.Column(help="Highest PSI among the 56 model inputs"),
+                    "Loan mix shift": st.column_config.Column(help="PSI of listing type; not a model input"),
+                    "Gap (pts)": st.column_config.Column(help="Actual minus predicted default rate")})
+
+        with st.expander("What triggers each status"):
+            trig = pd.DataFrame([
+                ("Score shift", "PSI of predicted risk vs. 2014", f"> {th['psi_alert']}", f"> {th['psi_warn']}"),
+                ("Model input shift", f"PSI of any of the {summ['monitored']['model_inputs']} model inputs",
+                 f"> {th['psi_alert']}", f"> {th['psi_warn']}"),
+                ("Loan mix change", "PSI of listing type (not a model input)",
+                 f"> {th['psi_alert']}", f"> {th['psi_warn']}"),
+                ("Calibration gap", "Actual minus predicted default rate",
+                 f"> {th['calibration_alert'] * 100:.0f} pts", f"> {th['calibration_warn'] * 100:.0f} pt"),
+                ("AUC drop", "Monthly AUC below 2014", f"more than {th['auc_drop_alert']} lower", "—"),
+            ], columns=["Trigger", "What is measured", "Alert", "Warning"])
+            st.dataframe(trig, width="stretch", hide_index=True,
+                         column_config={"What is measured": st.column_config.TextColumn(width="large")})
+            st.caption("A month's status is the most serious trigger that fired. All triggers that fired are "
+                       "listed in the month-by-month table.")
+
+        with st.expander("Ranking accuracy (AUC) by month"):
+            st.plotly_chart(line_fig(m, "month_dt", {"auc": ("Monthly AUC", style.PRIMARY)}, "Monthly AUC",
+                                     yfmt=".3f", hlines=[(ref_auc, "2014 level", style.SECONDARY),
+                                                         (ref_auc - th["auc_drop_alert"], "Alert",
+                                                          style.LIGHT)]),
                             width="stretch")
-        with c5:
-            st.plotly_chart(line_fig(m, "month", {"default_rate": ("Actual Default Rate", BAD),
-                                                  "mean_pd": ("Predicted Default Rate", BRAND)},
-                                     "Predicted vs. Actual Defaults"), width="stretch")
-        st.plotly_chart(line_fig(m, "month", {"auc": ("Monthly AUC", BRAND)}, "Ranking Accuracy (AUC)",
-                                 yfmt=".3f", hlines=[(summ["reference_auc"], "2014 Level", MUTED),
-                                                     (summ["reference_auc"] - 0.02, "Alert", BAD)]),
-                        width="stretch")
 
-        # Plain-language notes per month
-        top_feat = {}
-        if fpsi is not None:
-            idxmax = fpsi.groupby("month")["psi"].idxmax()
-            top_feat = {r["month"]: r["feature"] for _, r in fpsi.loc[idxmax].iterrows()}
-
-        def month_note(r):
-            parts = []
-            if r["max_feature_psi"] > 0.10 and pd.notna(r.get("top_input")):
-                parts.append(f"model input {label(r['top_input']).lower()} shifted "
-                             f"(PSI {r['max_feature_psi']:.2f})")
-            if r.get("loan_mix_psi", 0) > 0.10:
-                parts.append(f"loan mix changed: listing type, not a model input "
-                             f"(PSI {r['loan_mix_psi']:.2f})")
-            if r["calibration_gap"] > 0.01:
-                parts.append(f"defaults {r['calibration_gap'] * 100:.1f} pts above prediction")
-            if r["score_psi"] > 0.10:
-                parts.append(f"risk scores shifted (PSI {r['score_psi']:.2f})")
-            return "; ".join(parts).capitalize() if parts else "No issues"
-
-        tbl = pd.DataFrame({
-            "Month": pd.to_datetime(mon["month"]).dt.strftime("%b %Y"),
-            "Status": mon["status"].map({"ok": "OK", "warn": "Warning", "alert": "Alert"}),
-            "Loans": mon["n"],
-            "Predicted Default Rate": mon["mean_pd"],
-            "Actual Default Rate": mon["default_rate"],
-            "Gap": mon["calibration_gap"],
-            "AUC": mon["auc"],
-            "Largest Model-Input Shift": mon["max_feature_psi"],
-            "Loan Mix Shift (Not an Input)": mon["loan_mix_psi"],
-            "What Changed": mon.apply(month_note, axis=1),
-        })
-        status_colors = {"OK": "#D7F0EC", "Warning": "#FBEBD0", "Alert": "#F7D6DA"}
-        st.markdown("**Month by Month**")
-        st.dataframe(
-            tbl.style.map(lambda v: f"background-color: {status_colors.get(v, '')}", subset=["Status"])
-               .format({"Loans": "{:,}", "Predicted Default Rate": "{:.1%}", "Actual Default Rate": "{:.1%}",
-                        "Gap": "{:+.1%}", "AUC": "{:.3f}", "Largest Model-Input Shift": "{:.2f}",
-                        "Loan Mix Shift (Not an Input)": "{:.2f}"}),
-            width="stretch", hide_index=True)
-        st.info("**Why did December trigger an alert?** The trigger was a **change in loan mix**, not a model "
-                "input: **listing type**, which records who bought the loan from Lending Club. A *whole loan* is sold in one piece "
-                "to a large investor such as a bank or fund; a *fractional loan* is split into small pieces "
-                "for individual investors. Whole loans grew from 48% of loans in 2014 to 80% by "
-                "December 2015 as large investors took over the platform. Whole loans also defaulted less "
-                "often (13.3% vs. 17.1% in 2015), so the mix of borrowers changed. The model's ranking held "
-                "up all year, but it predicted fewer defaults than actually happened (1.9 pts in December, "
-                "just under the 2-pt alert line). That gap justifies reviewing calibration; it does not by "
-                "itself mean recalibration was needed.")
         top = read_csv("monitoring_top_drift.csv")
         if top is not None:
-            with st.expander("Inputs With the Largest Shifts"):
+            with st.expander("Inputs with the largest shifts"):
                 top = top.rename(columns={top.columns[0]: "feature"}).head(10)
                 st.dataframe(pd.DataFrame({
                     "Input": [label(x) for x in top["feature"]],
-                    "Largest Monthly PSI": top["max_psi_2015"].round(3),
-                    "Months on Alert": top["months_alert"],
-                    "Months on Warning": top["months_warn"]}), width="stretch", hide_index=True)
-    else:
-        st.info("Run python src/monitor.py to create the monitoring reports.")
+                    "Role": top["role"] if "role" in top else "",
+                    "Largest monthly PSI": top["max_psi_2015"].round(3),
+                    "Months on alert": top["months_alert"],
+                    "Months on warning": top["months_warn"]}), width="stretch", hide_index=True,
+                    column_config={"Input": st.column_config.TextColumn(width="medium"),
+                                   "Role": st.column_config.TextColumn(width="medium")})
