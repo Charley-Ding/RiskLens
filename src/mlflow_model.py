@@ -16,8 +16,10 @@ class CreditDecisionModel(mlflow.pyfunc.PythonModel):
         from explain import Explainer
         a = context.artifacts
         policy = json.loads(Path(a["policy"]).read_text())
+        reference = (json.loads(Path(a["reference"]).read_text())["median"]
+                     if "reference" in a else None)
         self.ex = Explainer(joblib.load(a["model"]), joblib.load(a["calibrator"]),
-                            float(policy["cutoff"]))
+                            float(policy["cutoff"]), reference)
 
     def predict(self, context, model_input: pd.DataFrame, params=None) -> pd.DataFrame:
         df = model_input.copy()

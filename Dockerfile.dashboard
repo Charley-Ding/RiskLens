@@ -16,6 +16,7 @@ COPY src/explain.py src/explain_text.py src/calibration.py src/
 COPY .streamlit/ .streamlit/
 COPY dashboard/ dashboard/
 COPY reports/ reports/
+COPY experiments/v1_vs_v2.csv experiments/
 COPY models/xgboost_tuned.joblib models/calibrator.joblib models/decision_policy.json models/feature_reference.json models/
 
 RUN useradd --create-home appuser

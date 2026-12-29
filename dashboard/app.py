@@ -209,25 +209,25 @@ st.markdown("Predicts whether a Lending Club personal loan will default, approve
             "saw during training.")
 st.caption("A historical study of Lending Club loans issued 2007–2015. Not a live lending system.")
 
-main_cols = st.columns([1, 1, 1, 0.08, 1.3], vertical_alignment="top")
+recal = read_csv("recalibration.csv")
+main_cols = st.columns([1, 1, 1.2, 0.08, 1.3], vertical_alignment="top")
 if fm is not None:
     auc = fm[(fm["split"] == "test") & (fm["model"] == "xgboost")]["auc"].iloc[0]
-    main_cols[0].metric("Test AUC", f"{auc:.3f}",
+    main_cols[0].metric("2015 AUC", f"{auc:.3f}",
                         help="How well the model ranks risky borrowers above safe ones on 2015 loans. "
                              "0.5 is a coin flip; 1.0 is perfect.")
 if mon is not None:
     main_cols[1].metric("Test loans", f"{int(mon['n'].sum()):,}", help="36-month loans issued in 2015.")
-if pol is not None:
-    t = pol[pol["split"] == "test"]
-    allp = t[t["policy"] == "approve all"]["profit_total_$M"].iloc[0]
-    pdp = t[t["policy"].str.startswith("PD <")]["profit_total_$M"].iloc[0]
-    main_cols[2].metric("Profit vs. approving everyone", f"+${pdp - allp:.1f}M",
-                        help=f"Actual profit on 2015 loans: ${pdp:.1f}M with the RiskLens cutoff vs. "
-                             f"${allp:.1f}M if every applicant were approved.")
+if recal is not None:
+    rc = recal.set_index(["split", "version"]).loc[("test", "calibrated")]
+    main_cols[2].metric("Predicted vs. actual default", f"{rc['mean_pred']:.1%} vs. {rc['default_rate']:.1%}",
+                        help="Average predicted probability of default (recalibrated on 2014, as used for "
+                             "decisions) vs. the share of 2015 loans that actually defaulted. Default "
+                             "rates rose in 2015, so the model underpredicts.")
 if fs is not None:
     g = fs["gender"]
     with main_cols[4]:
-        st.caption("Separate research study · Home Credit data")
+        st.caption("Separate research study · Home Credit data, separate model")
         st.metric("Gender gap in wrongful declines",
                   f"{g['equal_opportunity']['false_rejection_gap'] * 100:.1f} pts",
                   delta=f"down from {g['single_cutoff']['false_rejection_gap'] * 100:.1f} pts",
@@ -373,102 +373,179 @@ with tab_app:
 
 # ---------------- Performance ----------------
 with tab_perf:
-    st.subheader("How Well Does the Model Work?")
-    note("Tested once on 283,026 loans issued in 2015, after every choice was made using earlier years. "
-         "<b>AUC</b> measures how well risky borrowers are ranked above safe ones (0.5 is a coin flip). "
-         "<b>Brier</b> and <b>ECE</b> measure how accurate the predicted probabilities are (lower is better). "
-         "<b>Precision</b> and <b>recall</b> are measured when declining the riskiest 20% of applicants.")
-    if fm is not None:
-        names_map = {"logreg": "Logistic Regression", "xgboost": "XGBoost (Final)",
-                     "lightgbm": "LightGBM", "xgboost_with_grade": "XGBoost + Lending Club Grade"}
-        t = fm[fm["split"] == "test"].drop(columns="split").copy()
-        t["model"] = t["model"].map(names_map)
-        t = t.rename(columns={"model": "Model", "auc": "AUC", "pr_auc": "PR-AUC",
-                              "precision@20%": "Precision", "recall@20%": "Recall", "brier": "Brier",
-                              "ece": "ECE", "mean_pred": "Avg. Predicted Default",
-                              "default_rate": "Actual Default Rate"})
-        st.dataframe(t.style.format({c: "{:.3f}" for c in ["AUC", "PR-AUC", "Brier", "ECE"]}
-                                    | {c: "{:.1%}" for c in ["Precision", "Recall",
-                                                             "Avg. Predicted Default",
-                                                             "Actual Default Rate"]})
-                     .highlight_max(subset=["AUC", "PR-AUC", "Precision", "Recall"], color="#D7F0EC"),
-                     width="stretch", hide_index=True)
+    policy = decision_policy()
+    chosen = policy["cutoff"]
+    frozen_path = ROOT / "models/frozen_choices.json"
+    frozen = json.loads(frozen_path.read_text()) if frozen_path.exists() else {}
+    flat = frozen.get("cutoffs_within_0.1M_of_best", [])
+    tp = pol[pol["split"] == "test"] if pol is not None else None
+    rule = allp = None
+    gain = 0.0
+    if tp is not None:
+        allp = tp[tp["policy"] == "approve all"].iloc[0]
+        rule = tp[tp["policy"].str.startswith("PD <")].iloc[0]
+        gain = rule["profit_total_$M"] - allp["profit_total_$M"]
 
-    c1, c2 = st.columns(2)
+    if fm is not None and rule is not None:
+        auc = fm.set_index(["split", "model"]).loc[("test", "xgboost"), "auc"]
+        st.markdown(f"**Takeaway:** XGBoost ranks 2015 borrowers with AUC {auc:.3f}, but the approval cutoff "
+                    f"adds little on loans Lending Club had already approved: +${gain:.2f}M "
+                    f"({gain / allp['profit_total_$M']:.1%}) over approving everyone, with "
+                    f"{rule['approval_rate']:.1%} of applicants approved.")
+
+    # ---- Main chart: predicted vs. actual ----
     cb = read_csv("calibration_bins_test.csv")
-    with c1:
-        if cb is not None:
-            fig = go.Figure()
-            colors = {"Logistic regression": MUTED, "XGBoost (raw)": BRAND,
-                      "XGBoost (recalibrated)": GOOD, "XGBoost + LC grade": WARN}
-            names = {"Logistic regression": "Logistic Regression", "XGBoost (raw)": "XGBoost (Raw)",
-                     "XGBoost (recalibrated)": "XGBoost (Recalibrated)",
-                     "XGBoost + LC grade": "XGBoost + Lending Club Grade"}
-            for name, g in cb.groupby("model", sort=False):
-                fig.add_trace(go.Scatter(x=g["predicted"], y=g["observed"], name=names.get(name, name),
-                                         mode="lines+markers", line=dict(color=colors.get(name))))
-            lim = float(cb[["predicted", "observed"]].max().max()) * 1.05
-            fig.add_trace(go.Scatter(x=[0, lim], y=[0, lim], name="Perfect", mode="lines",
-                                     line=dict(color="#9CA3AF", dash="dash")))
-            fig.update_layout(title="Predicted vs. Actual Default Rate (2015 Loans)",
-                              xaxis_title="Predicted Default Rate", yaxis_title="Actual Default Rate",
-                              xaxis_tickformat=".0%", yaxis_tickformat=".0%", height=400,
-                              plot_bgcolor="white", legend=dict(orientation="h", y=-0.25))
-            st.plotly_chart(fig, width="stretch")
-            note("Points above the dashed line mean the model predicted fewer defaults than actually "
-                 "happened. Recalibrating on 2014 data closes part of the gap; the rest comes from "
-                 "default rates rising again in 2015.")
+    if cb is not None:
+        fig = go.Figure()
+        styles = {"XGBoost (recalibrated)": ("XGBoost, recalibrated (used for decisions)", style.PRIMARY, "solid"),
+                  "XGBoost (raw)": ("XGBoost, raw", style.SECONDARY, "dot")}
+        for key, (name, color, dash) in styles.items():
+            g = cb[cb["model"] == key]
+            fig.add_trace(go.Scatter(x=g["predicted"], y=g["observed"], name=name, mode="lines+markers",
+                                     line=dict(color=color, dash=dash, width=2.5),
+                                     hovertemplate="Predicted %{x:.1%}<br>Actual %{y:.1%}<extra></extra>"))
+        lim = float(cb[cb["model"].isin(styles)][["predicted", "observed"]].max().max()) * 1.05
+        fig.add_trace(go.Scatter(x=[0, lim], y=[0, lim], name="Perfect calibration", mode="lines",
+                                 line=dict(color=style.LIGHT, dash="dash", width=1.5), hoverinfo="skip"))
+        fig.update_layout(title="Predicted vs. actual default rate, 2015 loans (10 equal-size groups)",
+                          xaxis_title="Predicted default rate", yaxis_title="Actual default rate",
+                          xaxis_tickformat=".0%", yaxis_tickformat=".0%", height=420)
+        st.plotly_chart(fig, width="stretch")
+        st.caption("Points above the dashed line mean more defaults happened than predicted. Recalibrating "
+                   "on 2014 closes part of the gap; the rest comes from default rates rising in 2015.")
+
+    # ---- Model comparison (visible) ----
+    st.subheader("Model comparison, 2015 test loans")
+    if fm is not None and recal is not None:
+        t = fm[fm["split"] == "test"].set_index("model")
+        rc = recal.set_index(["split", "version"]).loc[("test", "calibrated")]
+        rows = []
+        names = [("logreg", "Logistic regression"), ("lightgbm", "LightGBM"),
+                 ("xgboost", "XGBoost, raw"), ("xgboost_with_grade", "XGBoost + Lending Club grade (comparison)")]
+        for key, name in names:
+            r = t.loc[key]
+            rows.append({"Model": name, "AUC": r["auc"], "PR-AUC": r["pr_auc"],
+                         "Precision": r["precision@20%"], "Recall": r["recall@20%"],
+                         "Brier": r["brier"], "ECE": r["ece"],
+                         "Avg. predicted": r["mean_pred"], "Actual": r["default_rate"]})
+            if key == "xgboost":
+                # From reports/recalibration.csv. PR-AUC, precision and recall were not saved
+                # for the recalibrated version, so they are left blank.
+                rows.append({"Model": "XGBoost, recalibrated (used for decisions)", "AUC": rc["auc"],
+                             "PR-AUC": None, "Precision": None, "Recall": None,
+                             "Brier": rc["brier"], "ECE": rc["ece"],
+                             "Avg. predicted": rc["mean_pred"], "Actual": rc["default_rate"]})
+        mt = pd.DataFrame(rows)
+        chosen_row = "XGBoost, recalibrated (used for decisions)"
+        st.dataframe(
+            mt.style.format({"AUC": "{:.3f}", "PR-AUC": "{:.3f}", "Brier": "{:.4f}", "ECE": "{:.4f}",
+                             "Precision": "{:.1%}", "Recall": "{:.1%}", "Avg. predicted": "{:.1%}",
+                             "Actual": "{:.1%}"}, na_rep="—")
+               .apply(lambda r: [f"background-color: {style.PANEL}; font-weight: 600"
+                                 if r["Model"] == chosen_row else "" for _ in r], axis=1),
+            width="stretch", hide_index=True,
+            column_config={
+                "Model": st.column_config.TextColumn(width="large"),
+                "Precision": st.column_config.Column(
+                    help="Share of declined applicants who defaulted, at a 20% decline rate"),
+                "Recall": st.column_config.Column(
+                    help="Share of all defaulters who were declined, at a 20% decline rate"),
+                "ECE": st.column_config.Column(help="Calibration error; lower is better"),
+                "Avg. predicted": st.column_config.Column(help="Average predicted default rate"),
+                "Actual": st.column_config.Column(help="Actual 2015 default rate")})
+        declined = f"{1 - rule['approval_rate']:.1%}" if rule is not None else "few applicants"
+        st.caption("Precision and recall are at a 20% decline rate, not at the RiskLens cutoff (which "
+                   f"declines {declined}). Recalibration changes probabilities but not the ranking, so AUC "
+                   "is the same for raw and recalibrated. PR-AUC, precision and recall were not saved for "
+                   "the recalibrated version (—). All models use the same "
+                   f"{frozen.get('n_inputs', 56)} application-time inputs; the grade comparison adds "
+                   "Lending Club's own grade and interest rate.")
+
+    # ---- Decision cutoff ----
+    st.subheader("Approval cutoff")
+    if rule is not None:
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Cutoff", f"Decline at {chosen:.0%}+", help="Chosen to maximize 2014 profit.")
+        c2.metric("Profit vs. approving everyone", f"+${gain:.2f}M",
+                  help=f"2015: ${rule['profit_total_$M']:.2f}M vs. ${allp['profit_total_$M']:.2f}M "
+                       f"({gain / allp['profit_total_$M']:.1%} more).")
+        c3.metric("Approved", f"{rule['approval_rate']:.1%}")
+        st.markdown("The cutoff adds little because these are loans **Lending Club had already approved**: "
+                    "its own screening had removed the riskiest applicants, and riskier borrowers were "
+                    "charged higher rates. The model's value on applicants Lending Club rejected is "
+                    "unknown, because their outcomes were never observed.")
     sw = read_csv("cutoff_sweep.csv")
-    with c2:
-        if sw is not None:
-            fig = go.Figure()
-            for split, name, color in [("valid", "2014 Loans (Used to Choose)", MUTED),
-                                       ("test", "2015 Loans (Test)", BRAND)]:
-                g = sw[sw["split"] == split]
-                fig.add_trace(go.Scatter(
-                    x=g["cutoff"], y=g["profit_total"] / 1e6, name=name, mode="lines",
-                    line=dict(color=color, width=2.5), customdata=g["approval_rate"],
-                    hovertemplate="Cutoff %{x:.1%}<br>Profit $%{y:.1f}M<br>Approved %{customdata:.1%}"
-                                  "<extra></extra>"))
-            chosen = decision_policy()["cutoff"]
-            fig.add_vline(x=chosen, line_dash="dash", line_color=BAD, annotation_text=f"Chosen: {chosen:.0%}")
-            fig.update_layout(title="Profit at Each Approval Cutoff",
-                              xaxis_title="Approve If Probability of Default Is Below",
-                              yaxis_title="Profit ($M)", xaxis_tickformat=".0%", height=400,
-                              plot_bgcolor="white", legend=dict(orientation="h", y=-0.25))
-            st.plotly_chart(fig, width="stretch")
-            note("The cutoff was chosen using 2014 loans. The gain is small because Lending Club had "
-                 "already turned away its riskiest applicants and charged higher rates to riskier ones.")
+    if sw is not None:
+        fig = go.Figure()
+        for split, name, color in [("valid", "2014 loans (used to choose)", style.SECONDARY),
+                                   ("test", "2015 loans (test)", style.PRIMARY)]:
+            g = sw[sw["split"] == split]
+            fig.add_trace(go.Scatter(
+                x=g["cutoff"], y=g["profit_total"] / 1e6, name=name, mode="lines",
+                line=dict(color=color, width=2.5), customdata=g["approval_rate"],
+                hovertemplate="Cutoff %{x:.1%}<br>Profit $%{y:.1f}M<br>Approved %{customdata:.1%}"
+                              "<extra></extra>"))
+        if flat:
+            fig.add_vrect(x0=min(flat), x1=max(flat), fillcolor=style.PANEL, line_width=0, layer="below",
+                          annotation_text="Within $0.1M of best (2014)", annotation_position="top left",
+                          annotation_font_size=11)
+        fig.add_vline(x=chosen, line_color=style.TEXT, line_width=1.5,
+                      annotation_text=f"Chosen: {chosen:.0%}", annotation_position="bottom right")
+        fig.update_layout(title="Realized profit by cutoff", xaxis_title="Approve if probability of default "
+                          "is below", yaxis_title="Profit ($M)", xaxis_tickformat=".0%", height=400)
+        st.plotly_chart(fig, width="stretch")
+        if flat:
+            st.caption(f"The 2014 profit curve is nearly flat: every cutoff from {min(flat):.0%} to "
+                       f"{max(flat):.0%} is within $0.1M of the best, so {chosen:.0%} is not a precise "
+                       "optimum. Uses the recalibrated model.")
 
-    st.subheader("Approval Rules Compared")
-    if pol is not None:
-        p = pol.copy()
-        p["policy"] = p["policy"].map(policy_name)
-        p["split"] = p["split"].map({"valid": "2014 (Used to Choose)", "test": "2015 (Test)"})
-        p = p.rename(columns={"split": "Loans", "policy": "Rule", "approval_rate": "Approved",
-                              "default_rate_approved": "Default Rate Among Approved",
-                              "profit_total_$M": "Profit", "return_on_lent": "Return on Money Lent"})
-        st.dataframe(p.style.format({"Approved": "{:.1%}", "Default Rate Among Approved": "{:.2%}",
-                                     "Profit": "${:.2f}M", "Return on Money Lent": "{:.2%}"}),
-                     width="stretch", hide_index=True)
+    with st.expander("All approval rules compared"):
+        if pol is not None:
+            p = pol.copy()
+            p["Rule"] = p["policy"].map(policy_name)
+            p["Loans"] = p["split"].map({"valid": "2014 (used to choose)", "test": "2015 (test)"})
+            p = p[["Loans", "Rule", "approval_rate", "default_rate_approved", "profit_total_$M",
+                   "return_on_lent"]].rename(columns={
+                       "approval_rate": "Approved", "default_rate_approved": "Default rate among approved",
+                       "profit_total_$M": "Profit", "return_on_lent": "Return on money lent"})
+            st.dataframe(
+                p.style.format({"Approved": "{:.1%}", "Default rate among approved": "{:.2%}",
+                                "Profit": "${:.2f}M", "Return on money lent": "{:.2%}"})
+                 .apply(lambda r: [f"background-color: {style.PANEL}; font-weight: 600"
+                                   if "(chosen)" in r["Rule"] else "" for _ in r], axis=1),
+                width="stretch", hide_index=True,
+                column_config={"Rule": st.column_config.TextColumn(width="large")})
+            st.caption("The 'best in hindsight' row uses 2015 to choose and is shown for reference only.")
 
-    st.subheader("What Drives Risk")
+    # ---- What drives risk ----
+    st.subheader("What drives risk")
     imp = read_csv("shap_global_importance.csv")
-    c3, c4 = st.columns(2)
-    with c3:
-        if imp is not None:
-            imp = imp.rename(columns={imp.columns[0]: "feature"}).head(15).iloc[::-1]
-            fig = go.Figure(go.Bar(x=imp["mean_abs_shap"], y=[label(f) for f in imp["feature"]],
-                                   orientation="h", marker_color=BRAND,
-                                   hovertemplate="%{y}: %{x:.3f}<extra></extra>"))
-            fig.update_layout(title="Average Impact on Risk", height=480, plot_bgcolor="white",
-                              margin=dict(l=10, r=10, t=50, b=10))
-            st.plotly_chart(fig, width="stretch")
-    with c4:
-        p = REPORTS / "shap_beeswarm.png"
-        if p.exists():
-            st.image(str(p), caption="Each dot is one loan. Red means a high value for that feature; "
-                                     "dots further right mean more risk.")
+    if imp is not None:
+        imp = imp.rename(columns={imp.columns[0]: "feature"}).head(15).iloc[::-1]
+        fig = go.Figure(go.Bar(x=imp["mean_abs_shap"], y=[label(f) for f in imp["feature"]],
+                               orientation="h", marker_color=style.PRIMARY,
+                               hovertemplate="%{y}: %{x:.3f}<extra></extra>"))
+        fig.update_layout(title="Average size of each input's effect on risk (top 15)",
+                          xaxis_title="Mean absolute SHAP value (log-odds)", height=520,
+                          yaxis=dict(showgrid=False))
+        st.plotly_chart(fig, width="stretch")
+        st.caption("Computed on 20,000 random 2015 loans, for the recalibrated XGBoost model. Shows how much "
+                   "each input moves the prediction on average, in either direction.")
+
+    # ---- Versions ----
+    with st.expander("Model v1 vs. v2"):
+        vc = ROOT / "experiments/v1_vs_v2.csv"
+        if vc.exists():
+            st.markdown("v2 removed **listing type** (set by Lending Club after its credit decision) and "
+                        "**state** (a fair-lending proxy risk), then was refit with the same, un-re-tuned "
+                        "hyperparameters. Inputs were compared on 2014 only, and choices were frozen before "
+                        "2015 was scored. 2015 had already been viewed with v1. Removing state does not make "
+                        "the model fair.")
+            v = pd.read_csv(vc, index_col=0)
+            v.index.name = "Metric"
+            st.dataframe(v.reset_index(), width="stretch", hide_index=True,
+                         column_config={"Metric": st.column_config.TextColumn(width="large")})
+            st.caption("Full write-up: docs/model_v2_change.md")
 
 # ---------------- Fairness ----------------
 with tab_fair:
