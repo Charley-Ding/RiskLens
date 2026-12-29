@@ -1,0 +1,24 @@
+,v1 (58 inputs),v2 (56 inputs)
+2014 XGBoost AUC,0.6823,0.6827
+"2014 calibration error, raw",0.0078,0.0074
+"2014 calibration error, recalibrated",0.0024,0.0026
+2014 avg predicted vs actual default,13.7% vs 13.7%,13.7% vs 13.7%
+2014 cutoff,0.380,0.440
+2014 approval rate,99.2%,99.8%
+2014 default rate among approved,13.52%,13.67%
+2014 profit,$180.71M,$180.64M
+2014 profit vs. approving everyone,+0.21M,+0.13M
+2015 XGBoost AUC,0.6882,0.6883
+"2015 calibration error, raw",0.0193,0.0188
+"2015 calibration error, recalibrated",0.0122,0.0120
+2015 avg predicted vs actual default,13.7% vs 14.9%,13.7% vs 14.9%
+2015 cutoff,0.380,0.440
+2015 approval rate,99.0%,99.8%
+2015 default rate among approved,14.62%,14.82%
+2015 profit,$232.04M,$230.96M
+2015 profit vs. approving everyone,+1.77M,+0.69M
+"2015 AUC, logreg",0.6808,0.6798
+"2015 AUC, lightgbm",0.6838,0.6849
+"2015 AUC, xgboost_with_grade",0.6994,0.6993
+2015 monitoring: months alert / warning / ok,1 / 9 / 2,1 / 9 / 2
+Home Credit gender gap (unchanged model),6.7 -> 0.3 pts,6.7 -> 0.3 pts

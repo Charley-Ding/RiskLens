@@ -38,6 +38,14 @@ def raw_rows(n_per_year=6, years=range(2007, 2019)):
     return pd.DataFrame(rows)
 
 
+def test_excluded_columns_never_reach_the_model():
+    from common import MODEL_EXCLUDED, feature_lists
+    cfg = {"numeric": ["fico", "dti"], "categorical": ["purpose", "addr_state", "initial_list_status"]}
+    for with_grade in (False, True):
+        num, cat = feature_lists(cfg, with_grade=with_grade)
+        assert not set(MODEL_EXCLUDED) & set(num + cat)
+
+
 def test_no_post_issuance_column_is_a_feature():
     leaks = POST_ISSUANCE & set(pdp.APPLICATION_COLS)
     assert not leaks, f"Leakage columns in APPLICATION_COLS: {leaks}"

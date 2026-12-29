@@ -1,11 +1,24 @@
 {
   "reference": "validation 2014",
-  "reference_auc": 0.6823075342914544,
+  "reference_auc": 0.682683857424219,
   "reference_default_rate": 0.13726394783785445,
-  "reference_mean_pd": 0.13726815261151776,
+  "reference_mean_pd": 0.13726848913147177,
   "months": 12,
   "months_alert": 1,
   "months_warn": 9,
+  "monitored": {
+    "model_inputs": 56,
+    "loan_mix_not_model_inputs": [
+      "initial_list_status"
+    ]
+  },
+  "alert_triggers": {
+    "score_shift": "PSI of predicted PD vs 2014 > 0.25 (warn > 0.1)",
+    "model_input_shift": "PSI of any model input > 0.25 (warn > 0.1)",
+    "loan_mix_change": "PSI of listing type (not a model input) > 0.25 (warn > 0.1)",
+    "calibration_gap": "|actual - predicted default rate| > 0.02 (warn > 0.01)",
+    "auc_drop": "monthly AUC more than 0.02 below 2014"
+  },
   "thresholds": {
     "psi_warn": 0.1,
     "psi_alert": 0.25,
@@ -16,8 +29,8 @@
   "top_drift_features": {
     "initial_list_status": 0.4711,
     "verification_status": 0.0901,
-    "addr_state": 0.0542,
     "inq_last_6mths": 0.0452,
-    "percent_bc_gt_75": 0.0321
+    "percent_bc_gt_75": 0.0321,
+    "revol_util": 0.0265
   }
 }

@@ -1,6 +1,6 @@
 [
   {
-    "name": "Applicant 01 (PD 2.5%, repaid)",
+    "name": "Applicant 01 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 5100.0,
@@ -58,13 +58,11 @@
       "fico": 787.0,
       "home_ownership": "OWN",
       "verification_status": "Not Verified",
-      "purpose": "major_purchase",
-      "addr_state": "NJ",
-      "initial_list_status": "f"
+      "purpose": "major_purchase"
     }
   },
   {
-    "name": "Applicant 02 (PD 5.0%, repaid)",
+    "name": "Applicant 02 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 18000.0,
@@ -122,13 +120,11 @@
       "fico": 707.0,
       "home_ownership": "MORTGAGE",
       "verification_status": "Not Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "OH",
-      "initial_list_status": "f"
+      "purpose": "debt_consolidation"
     }
   },
   {
-    "name": "Applicant 03 (PD 6.7%, repaid)",
+    "name": "Applicant 03 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 12000.0,
@@ -186,13 +182,11 @@
       "fico": 672.0,
       "home_ownership": "MORTGAGE",
       "verification_status": "Not Verified",
-      "purpose": "credit_card",
-      "addr_state": "CO",
-      "initial_list_status": "w"
+      "purpose": "credit_card"
     }
   },
   {
-    "name": "Applicant 04 (PD 8.2%, repaid)",
+    "name": "Applicant 04 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 4975.0,
@@ -250,13 +244,11 @@
       "fico": 747.0,
       "home_ownership": "RENT",
       "verification_status": "Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "CA",
-      "initial_list_status": "w"
+      "purpose": "debt_consolidation"
     }
   },
   {
-    "name": "Applicant 05 (PD 9.7%, repaid)",
+    "name": "Applicant 05 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 1200.0,
@@ -314,13 +306,11 @@
       "fico": 687.0,
       "home_ownership": "RENT",
       "verification_status": "Not Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "CA",
-      "initial_list_status": "f"
+      "purpose": "debt_consolidation"
     }
   },
   {
-    "name": "Applicant 06 (PD 11.3%, repaid)",
+    "name": "Applicant 06 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 5000.0,
@@ -378,13 +368,11 @@
       "fico": 692.0,
       "home_ownership": "RENT",
       "verification_status": "Not Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "CO",
-      "initial_list_status": "f"
+      "purpose": "debt_consolidation"
     }
   },
   {
-    "name": "Applicant 07 (PD 13.2%, repaid)",
+    "name": "Applicant 07 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 1600.0,
@@ -442,13 +430,11 @@
       "fico": 692.0,
       "home_ownership": "MORTGAGE",
       "verification_status": "Verified",
-      "purpose": "other",
-      "addr_state": "PA",
-      "initial_list_status": "f"
+      "purpose": "other"
     }
   },
   {
-    "name": "Applicant 08 (PD 15.2%, defaulted)",
+    "name": "Applicant 08 (defaulted)",
     "actual_outcome": "defaulted",
     "application": {
       "loan_amnt": 11000.0,
@@ -506,13 +492,11 @@
       "fico": 672.0,
       "home_ownership": "RENT",
       "verification_status": "Source Verified",
-      "purpose": "credit_card",
-      "addr_state": "TX",
-      "initial_list_status": "w"
+      "purpose": "credit_card"
     }
   },
   {
-    "name": "Applicant 09 (PD 17.7%, repaid)",
+    "name": "Applicant 09 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 13200.0,
@@ -570,13 +554,11 @@
       "fico": 687.0,
       "home_ownership": "RENT",
       "verification_status": "Source Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "CO",
-      "initial_list_status": "w"
+      "purpose": "debt_consolidation"
     }
   },
   {
-    "name": "Applicant 10 (PD 20.9%, repaid)",
+    "name": "Applicant 10 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 8000.0,
@@ -634,13 +616,11 @@
       "fico": 682.0,
       "home_ownership": "RENT",
       "verification_status": "Not Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "NC",
-      "initial_list_status": "f"
+      "purpose": "debt_consolidation"
     }
   },
   {
-    "name": "Applicant 11 (PD 25.7%, repaid)",
+    "name": "Applicant 11 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 12025.0,
@@ -698,13 +678,11 @@
       "fico": 687.0,
       "home_ownership": "MORTGAGE",
       "verification_status": "Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "GA",
-      "initial_list_status": "f"
+      "purpose": "debt_consolidation"
     }
   },
   {
-    "name": "Applicant 12 (PD 46.8%, repaid)",
+    "name": "Applicant 12 (repaid)",
     "actual_outcome": "repaid",
     "application": {
       "loan_amnt": 12000.0,
@@ -762,9 +740,7 @@
       "fico": 672.0,
       "home_ownership": "OWN",
       "verification_status": "Verified",
-      "purpose": "debt_consolidation",
-      "addr_state": "VA",
-      "initial_list_status": "f"
+      "purpose": "debt_consolidation"
     }
   }
 ]

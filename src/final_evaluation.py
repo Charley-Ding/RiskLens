@@ -1,6 +1,6 @@
 """Step 5: final Stage 1 numbers on the test set (2015 loans).
 
-The model choice (XGBoost, borrower data only) was made on validation before
+The model choice (XGBoost, application-time inputs; see MODEL_EXCLUDED in common.py) was made on validation before
 this script ran. Test is scored here once; do not tune anything based on it.
 
 Also fits the "with grade" comparison: same XGBoost settings, plus Lending
@@ -65,7 +65,7 @@ def main() -> None:
         REPORTS / "test_predictions.pkl")
 
     pd.set_option("display.width", 220)
-    print("Final metrics. Final model = xgboost (borrower data only).\n")
+    print("Final metrics. Final model = xgboost (application-time inputs).\n")
     print(table.round(4).to_string())
 
     print("\nTest (2015) calibration, final model:")

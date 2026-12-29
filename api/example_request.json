@@ -54,7 +54,5 @@
   "fico": 682.0,
   "home_ownership": "MORTGAGE",
   "verification_status": "Source Verified",
-  "purpose": "other",
-  "addr_state": "MD",
-  "initial_list_status": "f"
+  "purpose": "other"
 }
