@@ -2,6 +2,10 @@
 
 ![CI](https://github.com/Charley-Ding/RiskLens/actions/workflows/ci.yml/badge.svg)
 
+**[Try the live app](https://risklens-credit.streamlit.app/)**
+
+![RiskLens Applicant tab](docs/applicant_tab.png)
+
 RiskLens predicts whether a Lending Club personal loan will default, approves or declines it with a
 profit-based cutoff, and explains each decision in plain language. A separate study on Home Credit
 data measures how approval errors differ by gender and age.
@@ -18,9 +22,8 @@ system, and it makes no claim about how the model would perform on today's borro
 | Profit vs. approving everyone | +$0.69M on $230M (+0.3%), with 99.8% approved |
 | Wrongful-decline gap by gender (Home Credit, separate model) | 6.7 pts with one cutoff → 0.3 pts with group-specific cutoffs (research only) |
 
-The short version: the model ranks risk about as well as published leakage-free work on this
-data, but on loans Lending Club had **already approved and priced**, a risk cutoff adds very little
-profit.
+The short version: the model ranks risk moderately well (AUC 0.688), but on loans Lending Club had
+**already approved and priced**, a risk cutoff adds very little profit.
 
 ---
 
@@ -91,7 +94,7 @@ re-tuned** after the two inputs were removed.
 - **Recalibration:** a Platt correction fitted on 2014 adjusts the probabilities without changing
   the ranking.
 - **Profit:** each loan's actual profit is `total_pymnt − collection_recovery_fee − loan_amnt`, in raw
-  dollars (no discounting, no fees). `total_pymnt` already includes recoveries; this was checked
+  dollars (no discounting or servicing fees). `total_pymnt` already includes recoveries; this was checked
   against the raw file.
 - **Cutoff:** approve if the predicted probability of default is below the cutoff that maximizes
   2014 profit. That gives **44%**. The 2014 profit curve is nearly flat: every cutoff from 41% to
@@ -148,8 +151,8 @@ Calibration gap and AUC are tracked once outcomes are known.
 - XGBoost beats logistic regression by only about 0.009 AUC. Most of the signal is simple:
   income, FICO score, loan amount, recent new accounts and debt-to-income ratio are the largest
   effects.
-- Lending Club's own grade adds about 0.011 AUC, so its pricing used some information that isn't in
-  the application data.
+- Adding the grade and rate raises AUC by about 0.011, so they carry some signal this model doesn't
+  capture.
 - **Calibration drifts.** Recalibrated on 2014, the model predicts an average 13.7% default rate on
   2015 loans; the actual rate was 14.9%. Ranking held up, but the probabilities are too optimistic.
 
@@ -185,6 +188,8 @@ have earned more, but choosing it would use the test set, so it is not used.
 | Women / men | 10.4% / 17.1% (gap 6.7 pts) | 12.5% / 12.8% (gap 0.3 pts) |
 | Under 25 / 55 and over | 36.3% / 5.0% (gap 31.3 pts) | 13.4% / 12.5% (gap 1.3 pts) |
 
+Age gaps are between the highest and lowest of all age bands; only the youngest and oldest are shown.
+
 The gaps nearly close, and the overall approval rate barely moves (+0.1 to +0.2 pts). But someone
 pays for it:
 
@@ -203,7 +208,7 @@ other inputs predict gender with AUC 0.90 and age 55+ with AUC 0.97.
 No model input shifted past PSI 0.10, and monthly AUC stayed between 0.679 and 0.696 (2014: 0.683).
 Actual defaults ran above predictions every month, by more than 1 pt in 7 of 12. The one alert,
 December, came from a **loan mix change**: whole-loan listings grew from 48% in 2014 to 80% by
-December 2015 as large investors took over. December's calibration gap (+1.9 pts) justifies
+December 2015 as large investors took over. Nine other months raised warnings. December's calibration gap (+1.9 pts) justifies
 reviewing calibration; it does not by itself mean recalibration was needed.
 
 ## Limitations
