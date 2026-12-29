@@ -161,8 +161,8 @@ WHY = {
                              "no bankruptcies on record"),
     "pub_rec": (+1, "public records such as court judgments are linked to higher default rates",
                 "no court judgments or other public records"),
-    "mo_sin_old_rev_tl_op": (-1, "the oldest credit card is newer than for a typical borrower, so the track record is shorter",
-                             "the oldest credit card is older than for a typical borrower, so the track record is longer"),
+    "mo_sin_old_rev_tl_op": (-1, "the oldest revolving account is newer than for a typical borrower, so the track record is shorter",
+                             "the oldest revolving account is older than for a typical borrower, so the track record is longer"),
     "mo_sin_old_il_acct": (-1, "the oldest installment loan is newer than for a typical borrower, so the track record is shorter",
                            "the oldest installment loan is older than for a typical borrower, so the track record is longer"),
 }

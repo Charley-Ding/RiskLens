@@ -248,8 +248,9 @@ if fs is not None:
 
 with st.expander("About this project"):
     st.markdown("""
-- **Data:** 619,000 Lending Club 36-month loans issued 2007–2015. Trained on 2007–2013, cutoff chosen on
-  2014, tested once on 2015.
+- **Data:** 619,000 Lending Club 36-month loans issued 2007–2015. Trained on 2007–2013, calibration and
+  cutoff set on 2014, evaluated on 2015. The v2 choices were frozen before scoring 2015, but 2015 had
+  already been viewed with the earlier v1 model, so it is not a fully untouched test set.
 - **Model:** XGBoost on 56 application-time inputs, recalibrated on 2014 loans. State and listing
   type are not used (listing type is set after Lending Club's credit decision; state is a fair-lending
   proxy risk). Hyperparameters were tuned on the earlier 58-input model and not re-tuned.
@@ -620,84 +621,170 @@ with tab_perf:
 
 # ---------------- Fairness ----------------
 with tab_fair:
-    st.subheader("Are Applicants Treated Differently by Gender or Age?")
-    note("This uses a separate model trained on Home Credit data. Gender and age are not model inputs; "
-         "they are only used to measure differences between groups.")
-    with st.expander("What the terms on this page mean", expanded=True):
-        st.markdown("""
-- **Wrongly declined:** the applicant would have repaid, but the model declined them. For example, 10% means
-  1 in 10 people who would have repaid were turned away.
-- **Wrongly approved:** the applicant defaulted, but the model approved them.
-- **One cutoff for everyone:** every applicant is approved if their predicted risk is below the same
-  threshold. This is the normal approach.
-- **Group-specific cutoffs:** each group gets its own threshold, chosen so that every group has the same
-  wrongly-declined rate. This is one way to reduce gaps. It is shown here to study the trade-off; US law
-  generally does not allow lenders to use gender in credit decisions.
-""")
     f = read_csv("fairness_group_metrics.csv")
-    if f is not None:
-        attr = st.radio("Compare By", ["gender", "age_band"], horizontal=True,
-                        format_func=lambda a: "Gender" if a == "gender" else "Age")
-        view = f[f["attribute"] == attr].copy()
+    if f is None or fs is None:
+        st.info("Run python src/fairness_home_credit.py to create the fairness reports.")
+    else:
+        attr = st.segmented_control("Compare by", ["gender", "age_band"], default="gender",
+                                    format_func=lambda a: "Gender" if a == "gender" else "Age",
+                                    key="fair_attr") or "gender"
         order = AGE_ORDER if attr == "age_band" else ["F", "M"]
+        disp = {"F": "Women", "M": "Men", **AGE_NAMES}
+        view = f[f["attribute"] == attr].copy()
         view["group"] = pd.Categorical(view["group"], order, ordered=True)
         view = view.sort_values("group")
-        disp = {"F": "Women", "M": "Men", **AGE_NAMES}
-        c1, c2 = st.columns(2)
-        for col, metric, title in [(c1, "false_rejection_rate", "Wrongly Declined (Would Have Repaid)"),
-                                   (c2, "approval_rate", "Approval Rate")]:
+        one = view[view["policy"] == "single cutoff"].set_index("group")
+        grp = view[view["policy"] == "equal opportunity"].set_index("group")
+        s0, s1 = fs[attr]["single_cutoff"], fs[attr]["equal_opportunity"]
+        name = lambda g: disp.get(str(g), str(g))  # noqa: E731
+
+        # ---- Takeaway, built from the result files ----
+        hi, lo = one["false_rejection_rate"].idxmax(), one["false_rejection_rate"].idxmin()
+        change = (grp["false_rejection_rate"] - one["false_rejection_rate"]) * 100
+        worse = change[change > 0.05].sort_values(ascending=False)
+        age_phrase = {"<25": "applicants under 25", "55+": "applicants aged 55 and over"}
+
+        def group_word(g):
+            if attr == "gender":
+                return name(g).lower()
+            return age_phrase.get(str(g), f"applicants aged {name(g)}")
+
+        worse_txt = ""
+        if len(worse):
+            w = worse.index[0]
+            others = [name(g) for g in worse.index[1:]]
+            first = (f"{group_word(w)} ({one.loc[w, 'false_rejection_rate']:.1%} to "
+                     f"{grp.loc[w, 'false_rejection_rate']:.1%})")
+            if others:
+                tail = others[0] if len(others) == 1 else f"{', '.join(others[:-1])} and {others[-1]}"
+                first += f", and also for those aged {tail}"
+            worse_txt = f", but wrongful declines rise for {first}"
+        st.markdown(
+            f"**Takeaway:** with one cutoff for everyone, {group_word(hi)} who would have repaid were wrongly "
+            f"declined {one.loc[hi, 'false_rejection_rate']:.1%} of the time, vs. "
+            f"{one.loc[lo, 'false_rejection_rate']:.1%} for {group_word(lo)} "
+            f"(a {s0['false_rejection_gap'] * 100:.1f}-pt gap). Group-specific cutoffs narrow the gap to "
+            f"{s1['false_rejection_gap'] * 100:.1f} pts{worse_txt}.")
+        st.caption("Research study on **Home Credit** data with a **separate model**. It does not show that "
+                   "the Lending Club v2 model is fair, which was not measured. Group-specific cutoffs are shown "
+                   "for research only: US fair-lending law generally prohibits using sex in credit decisions. "
+                   "Gender and age are not model inputs; they are used only to measure gaps.")
+
+        # ---- Main chart ----
+        fig = go.Figure()
+        for pol_name, color in [("single cutoff", style.SECONDARY), ("equal opportunity", style.PRIMARY)]:
+            g = view[view["policy"] == pol_name]
+            fig.add_trace(go.Bar(x=[name(x) for x in g["group"]], y=g["false_rejection_rate"],
+                                 name=POLICY_NAMES[pol_name], marker_color=color,
+                                 text=[f"{v:.1%}" for v in g["false_rejection_rate"]], textposition="outside",
+                                 cliponaxis=False,
+                                 hovertemplate="%{x}: %{y:.1%}<extra></extra>"))
+        top = float(view["false_rejection_rate"].max()) * 1.18
+        fig.update_layout(title="Wrongly declined: applicants who would have repaid but were declined",
+                          barmode="group", yaxis_tickformat=".0%", yaxis_range=[0, top], height=400,
+                          xaxis=dict(showgrid=False))
+        st.plotly_chart(fig, width="stretch")
+
+        # ---- Trade-offs ----
+        st.subheader("Trade-offs")
+        m1, m2, m3, m4 = st.columns(4)
+        pts = lambda a, b, d=1: f"{(b - a) * 100:+.{d}f} pts"  # noqa: E731
+        m1.metric("Gap in wrongful declines", f"{s1['false_rejection_gap'] * 100:.1f} pts",
+                  delta=f"from {s0['false_rejection_gap'] * 100:.1f} pts", delta_color="off",
+                  help="Highest group minus lowest group.")
+        m2.metric("Overall approval rate", f"{s1['approval_rate']:.1%}",
+                  delta=pts(s0["approval_rate"], s1["approval_rate"]), delta_color="off")
+        m3.metric("Default rate among approved", f"{s1['default_rate_approved']:.2%}",
+                  delta=pts(s0["default_rate_approved"], s1["default_rate_approved"], 2), delta_color="off",
+                  help="Higher means the lender approves more loans that default.")
+        m4.metric("Defaulters approved", f"{s1['missed_default_rate']:.1%}",
+                  delta=pts(s0["missed_default_rate"], s1["missed_default_rate"]), delta_color="off",
+                  help="Share of all applicants who defaulted that were approved.")
+
+        rows = []
+        for g in order:
+            if g not in one.index:
+                continue
+            fr = (grp.loc[g, "false_rejection_rate"] - one.loc[g, "false_rejection_rate"]) * 100
+            rows.append({
+                "Group": name(g),
+                "Wrongly declined": f"{one.loc[g, 'false_rejection_rate']:.1%} → "
+                                    f"{grp.loc[g, 'false_rejection_rate']:.1%}",
+                "Change (pts)": fr,
+                "Approved (pts)": (grp.loc[g, "approval_rate"] - one.loc[g, "approval_rate"]) * 100,
+                "Default rate among approved (pts)":
+                    (grp.loc[g, "default_rate_approved"] - one.loc[g, "default_rate_approved"]) * 100,
+                "Defaulters approved (pts)":
+                    (grp.loc[g, "missed_default_rate"] - one.loc[g, "missed_default_rate"]) * 100,
+                "Effect on applicants who would repay": ("worse off: more wrongly declined" if fr > 0.05 else
+                                                         "better off: fewer wrongly declined" if fr < -0.05
+                                                         else "about the same"),
+            })
+        st.dataframe(pd.DataFrame(rows).style.format(
+                         {c: "{:+.1f}" for c in ["Change (pts)", "Approved (pts)",
+                                                 "Default rate among approved (pts)",
+                                                 "Defaulters approved (pts)"]}),
+                     width="stretch", hide_index=True,
+                     column_config={"Effect on applicants who would repay":
+                                    st.column_config.TextColumn(width="large")})
+        st.caption("Equalizing wrongful declines means loosening cutoffs for some groups and tightening them "
+                   "for others. Groups whose cutoff tightens have more good applicants turned away; groups "
+                   "whose cutoff loosens get more loans approved that later default. The lender's overall "
+                   "default rate among approved loans also rises slightly.")
+
+        with st.expander("Approval rates by group"):
             fig = go.Figure()
-            for pol_name, color in [("single cutoff", MUTED), ("equal opportunity", GOOD)]:
+            for pol_name, color in [("single cutoff", style.SECONDARY), ("equal opportunity", style.PRIMARY)]:
                 g = view[view["policy"] == pol_name]
-                fig.add_trace(go.Bar(x=[disp.get(str(x), x) for x in g["group"]], y=g[metric],
+                fig.add_trace(go.Bar(x=[name(x) for x in g["group"]], y=g["approval_rate"],
                                      name=POLICY_NAMES[pol_name], marker_color=color,
                                      hovertemplate="%{x}: %{y:.1%}<extra></extra>"))
-            fig.update_layout(title=title, barmode="group", yaxis_tickformat=".0%", height=360,
-                              plot_bgcolor="white", legend=dict(orientation="h", y=-0.2))
-            col.plotly_chart(fig, width="stretch")
-        if fs is not None:
-            s0, s1 = fs[attr]["single_cutoff"], fs[attr]["equal_opportunity"]
-            st.markdown("**Effect of Group-Specific Cutoffs**")
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Largest Gap in Wrongful Declines", f"{s1['false_rejection_gap']:.1%}",
-                      delta=f"{(s1['false_rejection_gap'] - s0['false_rejection_gap']) * 100:+.1f} pts",
-                      delta_color="inverse",
-                      help="Difference between the highest and lowest group.")
-            m2.metric("Overall Approval Rate", f"{s1['approval_rate']:.1%}",
-                      delta=f"{(s1['approval_rate'] - s0['approval_rate']) * 100:+.1f} pts", delta_color="off")
-            m3.metric("Default Rate Among Approved", f"{s1['default_rate_approved']:.2%}",
-                      delta=f"{(s1['default_rate_approved'] - s0['default_rate_approved']) * 100:+.2f} pts",
-                      delta_color="inverse")
+            fig.update_layout(title="Approval rate", barmode="group", yaxis_tickformat=".0%", height=340,
+                              xaxis=dict(showgrid=False))
+            st.plotly_chart(fig, width="stretch")
+            st.caption(f"Approval-rate gap: {s0['approval_gap'] * 100:.1f} pts with one cutoff, "
+                       f"{s1['approval_gap'] * 100:.1f} pts with group-specific cutoffs.")
 
-        st.markdown("**Results by Group (Test Set)**")
-        tbl = view.copy()
-        tbl["Rule"] = tbl["policy"].map(POLICY_NAMES)
-        tbl["Group"] = [disp.get(str(g), g) for g in tbl["group"]]
-        tbl = tbl.rename(columns={
-            "n": "Applicants", "default_rate": "Actual Default Rate", "mean_pd": "Avg. Predicted Risk",
-            "approval_rate": "Approved", "false_rejection_rate": "Wrongly Declined",
-            "missed_default_rate": "Wrongly Approved"})
-        cols = ["Rule", "Group", "Applicants", "Actual Default Rate", "Avg. Predicted Risk",
-                "Approved", "Wrongly Declined", "Wrongly Approved"]
-        tbl = tbl[cols].sort_values("Rule", kind="stable", key=lambda s: s.map(
-            {POLICY_NAMES["single cutoff"]: 0, POLICY_NAMES["equal opportunity"]: 1}))
-        pct = ["Actual Default Rate", "Avg. Predicted Risk", "Approved", "Wrongly Declined",
-               "Wrongly Approved"]
-        st.dataframe(
-            tbl.style.format({**{c: "{:.1%}" for c in pct}, "Applicants": "{:,}"})
-               .background_gradient(subset=["Wrongly Declined"], cmap="RdYlGn_r", vmin=0, vmax=0.4),
-            width="stretch", hide_index=True,
-            column_config={
-                "Wrongly Declined": st.column_config.Column(help="Would have repaid, but was declined"),
-                "Wrongly Approved": st.column_config.Column(help="Defaulted, but was approved")})
-        note("Green is a low wrongly-declined rate and red is high. With one cutoff for everyone, the "
-             "gaps come from real differences in default rates between groups: the model's average "
-             "predicted risk is close to each group's actual default rate.")
-    if fs is not None:
+        with st.expander("Full results by group (test set)"):
+            tbl = view.copy()
+            tbl["Rule"] = tbl["policy"].map(POLICY_NAMES)
+            tbl["Group"] = [name(g) for g in tbl["group"]]
+            tbl = tbl.rename(columns={
+                "n": "Applicants", "default_rate": "Actual default rate", "mean_pd": "Avg. predicted risk",
+                "approval_rate": "Approved", "false_rejection_rate": "Wrongly declined",
+                "missed_default_rate": "Defaulters approved", "default_rate_approved": "Default rate among approved",
+                "auc": "AUC"})
+            cols = ["Rule", "Group", "Applicants", "Actual default rate", "Avg. predicted risk", "AUC",
+                    "Approved", "Wrongly declined", "Defaulters approved", "Default rate among approved"]
+            tbl = tbl[cols].sort_values("Rule", kind="stable", key=lambda s: s.map(
+                {POLICY_NAMES["single cutoff"]: 0, POLICY_NAMES["equal opportunity"]: 1}))
+            pct = ["Actual default rate", "Avg. predicted risk", "Approved", "Wrongly declined",
+                   "Defaulters approved", "Default rate among approved"]
+            st.dataframe(tbl.style.format({**{c: "{:.1%}" for c in pct}, "Applicants": "{:,}", "AUC": "{:.3f}"}),
+                         width="stretch", hide_index=True,
+                         column_config={
+                             "Rule": st.column_config.TextColumn(width="medium"),
+                             "Wrongly declined": st.column_config.Column(help="Would have repaid, but was declined"),
+                             "Defaulters approved": st.column_config.Column(help="Defaulted, but was approved")})
+            st.caption("With one cutoff, each group's average predicted risk is close to its actual default "
+                       "rate. That is consistent with the gaps reflecting differences in recorded default "
+                       "rates, but it does not show that the data or the outcomes themselves are free of bias.")
+
+        with st.expander("What the terms mean"):
+            st.markdown("""
+- **Wrongly declined:** the applicant would have repaid, but was declined. 10% means 1 in 10 people who
+  would have repaid were turned away.
+- **Defaulters approved:** the applicant defaulted, but was approved.
+- **One cutoff for everyone:** every applicant is approved if their predicted risk is below the same threshold.
+- **Group-specific cutoffs:** each group gets its own threshold, set so that every group has the same
+  wrongly-declined rate (often called *equal opportunity*).
+- **pts:** percentage points, the difference between two percentages.
+""")
+
         proxy = fs["proxy_auc"]
-        st.info(f"**Leaving out gender and age does not hide them from the model.** The other features "
-                f"can still predict gender (AUC {proxy['gender_M']:.2f}) and whether someone is 55 or "
-                f"older (AUC {proxy['age_55_plus']:.2f}), through things like occupation and income type.")
+        st.caption(f"Leaving out gender and age does not hide them: the other inputs predict gender with AUC "
+                   f"{proxy['gender_M']:.2f} and being 55 or older with AUC {proxy['age_55_plus']:.2f}, "
+                   "through inputs such as occupation and income type.")
 
 # ---------------- Monitoring ----------------
 with tab_mon:
@@ -789,7 +876,8 @@ with tab_mon:
                 "December 2015 as large investors took over the platform. Whole loans also defaulted less "
                 "often (13.3% vs. 17.1% in 2015), so the mix of borrowers changed. The model's ranking held "
                 "up all year, but it predicted fewer defaults than actually happened (1.9 pts in December, "
-                "just under the 2-pt alert line), which in practice would have triggered a recalibration.")
+                "just under the 2-pt alert line). That gap justifies reviewing calibration; it does not by "
+                "itself mean recalibration was needed.")
         top = read_csv("monitoring_top_drift.csv")
         if top is not None:
             with st.expander("Inputs With the Largest Shifts"):
