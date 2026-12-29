@@ -22,6 +22,7 @@ models/*
 !models/xgboost_tuned.joblib
 !models/calibrator.joblib
 !models/decision_policy.json
+!models/feature_reference.json
 
 # Secrets
 .env

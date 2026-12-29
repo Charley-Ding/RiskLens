@@ -51,6 +51,7 @@ class Reason(BaseModel):
     label: str
     value: str
     effect_log_odds: float
+    why: str
     text: str
 
 

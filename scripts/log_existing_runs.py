@@ -141,7 +141,7 @@ def main() -> None:
             python_model=CreditDecisionModel(),
             artifacts=artifacts,
             code_paths=[str(ROOT / "src" / f) for f in
-                        ["explain.py", "calibration.py", "mlflow_model.py"]],
+                        ["explain.py", "explain_text.py", "calibration.py", "mlflow_model.py"]],
             signature=infer_signature(example, out),
             input_example=example,
             pip_requirements=str(ROOT / "requirements-api.txt"),

@@ -24,64 +24,13 @@ import xgboost as xgb
 MODELS = Path("models")
 REPORTS = Path("reports")
 
-LABELS = {
-    "fico": "FICO score",
-    "dti": "Debt-to-income ratio",
-    "annual_inc": "Annual income",
-    "loan_amnt": "Loan amount",
-    "revol_util": "Revolving credit utilization",
-    "revol_bal": "Revolving balance",
-    "inq_last_6mths": "Credit inquiries in last 6 months",
-    "mths_since_recent_inq": "Months since most recent inquiry",
-    "mths_since_recent_bc": "Months since newest bankcard opened",
-    "num_il_tl": "Installment accounts",
-    "pct_tl_nvr_dlq": "Share of accounts never delinquent (%)",
-    "acc_open_past_24mths": "Accounts opened in last 24 months",
-    "num_tl_op_past_12m": "Accounts opened in last 12 months",
-    "credit_hist_months": "Length of credit history (months)",
-    "emp_length": "Years employed",
-    "home_ownership": "Home ownership",
-    "verification_status": "Income verification",
-    "purpose": "Loan purpose",
-    "addr_state": "State",
-    "initial_list_status": "Listing type",
-    "mort_acc": "Mortgage accounts",
-    "tot_cur_bal": "Total current balance",
-    "tot_hi_cred_lim": "Total credit limit",
-    "total_rev_hi_lim": "Total revolving credit limit",
-    "bc_open_to_buy": "Available bankcard credit",
-    "bc_util": "Bankcard utilization",
-    "avg_cur_bal": "Average account balance",
-    "total_bc_limit": "Total bankcard limit",
-    "percent_bc_gt_75": "Share of bankcards over 75% utilized",
-    "open_acc": "Open credit lines",
-    "total_acc": "Total credit lines",
-    "delinq_2yrs": "Delinquencies in last 2 years",
-    "pub_rec": "Public records",
-    "pub_rec_bankruptcies": "Bankruptcies",
-    "mo_sin_old_rev_tl_op": "Months since oldest revolving account",
-    "mo_sin_rcnt_tl": "Months since most recent account",
-    "num_actv_rev_tl": "Active revolving accounts",
-    "total_bal_ex_mort": "Total balance excluding mortgage",
-    "total_il_high_credit_limit": "Total installment credit limit",
-}
-
-
-def label(col: str) -> str:
-    return LABELS.get(col, col.replace("_", " ").capitalize())
-
-
-def fmt_value(v) -> str:
-    if v is None or (isinstance(v, float) and np.isnan(v)):
-        return "missing"
-    if isinstance(v, (int, float, np.number)):
-        v = float(v)
-        return f"{v:,.0f}" if abs(v) >= 100 or v == int(v) else f"{v:.2f}"
-    return str(v)
+from explain_text import fmt_value, label, reason_why  # noqa: F401
 
 
 class Explainer:
-    def __init__(self, bundle: dict, calibrator, cutoff: float):
+    def __init__(self, bundle: dict, calibrator, cutoff: float, reference: dict | None = None):
+        # reference: training-set medians, used to word the reasons
+        self.reference = reference or {}
         self.model = bundle["model"]
         self.numeric = bundle["numeric"]
         self.categorical = bundle["categorical"]
@@ -96,9 +45,11 @@ class Explainer:
     @classmethod
     def load(cls, models_dir: Path = MODELS) -> "Explainer":
         policy = json.loads((models_dir / "decision_policy.json").read_text())
+        ref_file = models_dir / "feature_reference.json"
+        reference = json.loads(ref_file.read_text())["median"] if ref_file.exists() else None
         return cls(joblib.load(models_dir / policy["model"]),
                    joblib.load(models_dir / policy["calibrator"]),
-                   float(policy["cutoff"]))
+                   float(policy["cutoff"]), reference)
 
     def frame(self, df: pd.DataFrame) -> pd.DataFrame:
         missing = [c for c in self.features if c not in df.columns]
@@ -136,12 +87,15 @@ class Explainer:
                 res = []
                 for j in [j for j in order if sign * phi[i, j] > 0][:top_k]:
                     col = self.features[j]
+                    raw_val = df.iloc[i][col]
                     verb = "raised" if phi[i, j] > 0 else "lowered"
-                    val = fmt_value(df.iloc[i][col])
+                    val = fmt_value(raw_val, col)
+                    why = reason_why(col, raw_val, phi[i, j], self.reference)
                     res.append({
                         "feature": col, "label": label(col), "value": val,
                         "effect_log_odds": round(float(phi[i, j]), 4),
-                        "text": f"{label(col)} ({val}) {verb} the estimated risk",
+                        "why": why,
+                        "text": f"{label(col)} ({val}) {verb} the estimated risk: {why}.",
                     })
                 return res
 
@@ -207,7 +161,7 @@ def main() -> None:
             for r in res[key]:
                 print(f"  {'+' if key == 'raised_risk' else '-'} {r['text']}")
         # waterfall plot with readable values
-        disp = [fmt_value(sample.iloc[i][c]) for c in ex.features]
+        disp = [fmt_value(sample.iloc[i][c], c) for c in ex.features]
         e = shap.Explanation(values=phi[i], base_values=base[i], data=np.array(disp, dtype=object),
                              feature_names=[label(c) for c in ex.features])
         plt.figure()

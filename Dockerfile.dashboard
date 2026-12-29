@@ -12,10 +12,11 @@ WORKDIR /app
 COPY requirements-api.txt requirements-dashboard.txt ./
 RUN pip install -r requirements-dashboard.txt
 
-COPY src/explain.py src/calibration.py src/
+COPY src/explain.py src/explain_text.py src/calibration.py src/
+COPY .streamlit/ .streamlit/
 COPY dashboard/ dashboard/
 COPY reports/ reports/
-COPY models/xgboost_tuned.joblib models/calibrator.joblib models/decision_policy.json models/
+COPY models/xgboost_tuned.joblib models/calibrator.joblib models/decision_policy.json models/feature_reference.json models/
 
 RUN useradd --create-home appuser
 USER appuser

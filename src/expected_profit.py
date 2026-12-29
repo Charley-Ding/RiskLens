@@ -86,7 +86,7 @@ def main() -> None:
             {"split": split, **policy_row("approve all", np.ones_like(y, bool), prof, y, amt)},
             {"split": split, **policy_row(f"PD < {pd_cut:.3f}", pdx < pd_cut, prof, y, amt)},
             {"split": split, **policy_row("expected profit > 0", er > 0, prof, y, amt)},
-            {"split": split, **policy_row(f"expected return > {margin:+.4f} (chosen)",
+            {"split": split, **policy_row(f"expected return > {margin:+.4f} (tuned on 2014)",
                                           er > margin, prof, y, amt)},
         ]
     best_te = sw_te.loc[sw_te["profit_total"].idxmax()]

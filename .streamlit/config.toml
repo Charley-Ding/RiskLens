@@ -1,0 +1,22 @@
+[theme]
+base = "light"
+primaryColor = "#0F4C81"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F5F8"
+textColor = "#172033"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap, sans-serif"
+headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap, sans-serif"
+headingFontSizes = ["1.75rem", "1.25rem", "1.05rem"]
+headingFontWeights = [600, 600, 600]
+baseFontSize = 15
+baseRadius = "4px"
+borderColor = "#DDE2EA"
+dataframeBorderColor = "#E6EAF0"
+showWidgetBorder = true
+chartCategoricalColors = ["#0F4C81", "#8A94A6", "#5B8DB8", "#C3CAD6"]
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

@@ -14,9 +14,9 @@ COPY requirements-api.txt .
 RUN pip install -r requirements-api.txt
 
 # Only what serving needs
-COPY src/explain.py src/calibration.py src/
+COPY src/explain.py src/explain_text.py src/calibration.py src/
 COPY api/ api/
-COPY models/xgboost_tuned.joblib models/calibrator.joblib models/decision_policy.json models/
+COPY models/xgboost_tuned.joblib models/calibrator.joblib models/decision_policy.json models/feature_reference.json models/
 
 RUN useradd --create-home appuser
 USER appuser
