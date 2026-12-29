@@ -429,10 +429,10 @@ with tab_perf:
                          "Brier": r["brier"], "ECE": r["ece"],
                          "Avg. predicted": r["mean_pred"], "Actual": r["default_rate"]})
             if key == "xgboost":
-                # From reports/recalibration.csv. PR-AUC, precision and recall were not saved
-                # for the recalibrated version, so they are left blank.
+                # All values from reports/recalibration.csv (computed on recalibrated PDs)
                 rows.append({"Model": "XGBoost, recalibrated (used for decisions)", "AUC": rc["auc"],
-                             "PR-AUC": None, "Precision": None, "Recall": None,
+                             "PR-AUC": rc.get("pr_auc"), "Precision": rc.get("precision@20%"),
+                             "Recall": rc.get("recall@20%"),
                              "Brier": rc["brier"], "ECE": rc["ece"],
                              "Avg. predicted": rc["mean_pred"], "Actual": rc["default_rate"]})
         mt = pd.DataFrame(rows)
@@ -455,9 +455,9 @@ with tab_perf:
                 "Actual": st.column_config.Column(help="Actual 2015 default rate")})
         declined = f"{1 - rule['approval_rate']:.1%}" if rule is not None else "few applicants"
         st.caption("Precision and recall are at a 20% decline rate, not at the RiskLens cutoff (which "
-                   f"declines {declined}). Recalibration changes probabilities but not the ranking, so AUC "
-                   "is the same for raw and recalibrated. PR-AUC, precision and recall were not saved for "
-                   "the recalibrated version (—). All models use the same "
+                   f"declines {declined}). Recalibration changes probabilities but not the ranking, so the "
+                   "ranking measures (AUC, PR-AUC, precision, recall) come out the same for raw and "
+                   "recalibrated; each was computed separately. All models use the same "
                    f"{frozen.get('n_inputs', 56)} application-time inputs; the grade comparison adds "
                    "Lending Club's own grade and interest rate.")
 
@@ -520,17 +520,63 @@ with tab_perf:
     # ---- What drives risk ----
     st.subheader("What drives risk")
     imp = read_csv("shap_global_importance.csv")
-    if imp is not None:
-        imp = imp.rename(columns={imp.columns[0]: "feature"}).head(15).iloc[::-1]
-        fig = go.Figure(go.Bar(x=imp["mean_abs_shap"], y=[label(f) for f in imp["feature"]],
-                               orientation="h", marker_color=style.PRIMARY,
-                               hovertemplate="%{y}: %{x:.3f}<extra></extra>"))
-        fig.update_layout(title="Average size of each input's effect on risk (top 15)",
-                          xaxis_title="Mean absolute SHAP value (log-odds)", height=520,
-                          yaxis=dict(showgrid=False))
+    dn = read_csv("shap_direction_numeric.csv")
+    dc = read_csv("shap_direction_categorical.csv")
+    if imp is not None and dn is not None:
+        imp = imp.rename(columns={imp.columns[0]: "feature"})
+        top = [f for f in imp["feature"] if f in set(dn["feature"])][:12][::-1]
+
+        def grp(f, g):
+            r = dn[(dn["feature"] == f) & (dn["group"] == g)]
+            return r.iloc[0] if len(r) else None
+
+        fig = go.Figure()
+        for f in top:
+            lo, hi = grp(f, "low"), grp(f, "high")
+            if lo is not None and hi is not None:
+                fig.add_trace(go.Scatter(x=[lo["mean_shap"], hi["mean_shap"]], y=[label(f)] * 2,
+                                         mode="lines", line=dict(color=style.LIGHT, width=2),
+                                         hoverinfo="skip", showlegend=False))
+        for g, name, color, symbol in [("low", "Low values (bottom 25%)", style.SECONDARY, "circle-open"),
+                                       ("high", "High values (top 25%)", style.PRIMARY, "circle")]:
+            rows = [(f, grp(f, g)) for f in top if grp(f, g) is not None]
+            fig.add_trace(go.Scatter(
+                x=[r["mean_shap"] for _, r in rows], y=[label(f) for f, _ in rows], mode="markers",
+                name=name, marker=dict(color=color, size=11, symbol=symbol, line=dict(width=2, color=color)),
+                customdata=[[r["value_min"], r["value_max"], r["n"]] for _, r in rows],
+                hovertemplate="%{y}<br>Values %{customdata[0]:,.4g} to %{customdata[1]:,.4g}"
+                              "<br>Loans: %{customdata[2]:,}<br>Mean effect: %{x:+.3f}<extra></extra>"))
+        fig.add_vline(x=0, line_color=style.SECONDARY, line_width=1)
+        fig.update_layout(title="Numeric inputs: how high vs. low values move risk (12 largest effects)",
+                          xaxis_title="Average effect on risk (log-odds): left lowers, right raises",
+                          height=500, yaxis=dict(showgrid=False))
         st.plotly_chart(fig, width="stretch")
-        st.caption("Computed on 20,000 random 2015 loans, for the recalibrated XGBoost model. Shows how much "
-                   "each input moves the prediction on average, in either direction.")
+        st.caption("Each row compares loans in the bottom 25% of that input's values with loans in the top "
+                   "25%. For inputs with many tied values (for example, most applicants have 0 recent "
+                   "inquiries), the groups can be larger than 25%; hover to see group sizes and value ranges.")
+
+    if dc is not None:
+        cat_feats = [f for f in ["purpose", "home_ownership", "verification_status"] if f in set(dc["feature"])]
+        pick = st.segmented_control("Category input", cat_feats, default=cat_feats[0] if cat_feats else None,
+                                    format_func=label, key="perf_cat")
+        if pick:
+            d = dc[(dc["feature"] == pick) & (dc["category"] != "__missing__")].sort_values("mean_shap")
+            small = d["n"] < 100
+            fig = go.Figure(go.Bar(
+                x=d["mean_shap"], y=[display_value(pick, c) for c in d["category"]], orientation="h",
+                marker_color=[style.LIGHT if s else style.PRIMARY for s in small],
+                customdata=d["n"],
+                hovertemplate="%{y}<br>Loans: %{customdata:,}<br>Mean effect: %{x:+.3f}<extra></extra>"))
+            fig.add_vline(x=0, line_color=style.SECONDARY, line_width=1)
+            fig.update_layout(title=f"{label(pick)}: average effect of each category on risk",
+                              xaxis_title="Average effect on risk (log-odds): left lowers, right raises",
+                              height=90 + 30 * len(d), yaxis=dict(showgrid=False))
+            st.plotly_chart(fig, width="stretch")
+            if small.any():
+                st.caption("Light bars are categories with fewer than 100 loans in the sample, so their "
+                           "averages are less reliable.")
+    st.caption("Computed on 20,000 loans drawn at random from the 283,026 loans issued in 2015 (the test "
+               "set), using SHAP values for the recalibrated XGBoost model.")
 
     # ---- Versions ----
     with st.expander("Model v1 vs. v2"):

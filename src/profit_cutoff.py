@@ -65,7 +65,8 @@ def main() -> None:
     pd_va, pd_te = cal.predict(raw_va), cal.predict(raw_te)
     calib = pd.DataFrame([
         {"split": s, "version": v, **{k: evaluate(y, p)[k]
-                                      for k in ("auc", "brier", "ece", "mean_pred", "default_rate")}}
+                                      for k in ("auc", "pr_auc", "precision@20%", "recall@20%",
+                                                "brier", "ece", "mean_pred", "default_rate")}}
         for s, y, pr, pc in [("valid", y_va, raw_va, pd_va), ("test", y_te, raw_te, pd_te)]
         for v, p in [("raw", pr), ("calibrated", pc)]
     ]).set_index(["split", "version"])

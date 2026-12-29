@@ -111,6 +111,55 @@ class Explainer:
 
 # ---------------- report ----------------
 
+SAMPLE_NOTE = ("20,000 loans drawn at random (seed 42) from the 283,026 loans issued in 2015 "
+               "(test set); SHAP values for the recalibrated XGBoost model, in log-odds")
+
+
+def save_direction_summaries(ex: "Explainer", sample: pd.DataFrame, phi: np.ndarray) -> None:
+    """Direction of each input's effect, for a native chart.
+
+    Numeric inputs: mean SHAP for loans in the bottom 25% of that input's values vs.
+    the top 25% (quantiles over the sample's non-missing values), plus loans where it
+    is missing. Discrete inputs can have ties at a quantile, so group sizes are saved.
+    Categorical inputs: mean SHAP for each category; no high/low ordering.
+    """
+    idx = {c: j for j, c in enumerate(ex.features)}
+    rows = []
+    for c in ex.numeric:
+        v, s = sample[c].astype(float), phi[:, idx[c]]
+        groups = {"missing": v.isna().to_numpy()}
+        if v.notna().any():
+            q25, q75 = v.quantile(0.25), v.quantile(0.75)
+            groups["low"] = (v <= q25).to_numpy()
+            groups["high"] = (v >= q75).to_numpy()
+        else:
+            q25 = q75 = np.nan
+        for g, m in groups.items():
+            if m.sum() == 0:
+                continue
+            rows.append({"feature": c, "group": g, "n": int(m.sum()),
+                         "mean_shap": float(s[m].mean()),
+                         "value_min": float(v[m].min()) if g != "missing" else np.nan,
+                         "value_max": float(v[m].max()) if g != "missing" else np.nan,
+                         "q25": q25, "q75": q75})
+    num = pd.DataFrame(rows)
+    num["note"] = SAMPLE_NOTE
+    num.to_csv(REPORTS / "shap_direction_numeric.csv", index=False)
+
+    rows = []
+    for c in ex.categorical:
+        v, s = sample[c].astype("object"), phi[:, idx[c]]
+        known = v.where(v.isin(ex.levels[c])).fillna("__missing__")
+        for cat, m in known.groupby(known).groups.items():
+            m = known.index.isin(m)
+            rows.append({"feature": c, "category": cat, "n": int(m.sum()),
+                         "mean_shap": float(s[m].mean())})
+    cat = pd.DataFrame(rows)
+    cat["note"] = SAMPLE_NOTE
+    cat.to_csv(REPORTS / "shap_direction_categorical.csv", index=False)
+    print(f"Saved shap_direction_numeric.csv ({num['feature'].nunique()} inputs) and "
+          f"shap_direction_categorical.csv ({cat['feature'].nunique()} inputs)")
+
 def main() -> None:
     import matplotlib
     matplotlib.use("Agg")
@@ -129,6 +178,8 @@ def main() -> None:
     print("Top 15 features by mean |SHAP| (calibrated log-odds, 20,000 test loans):")
     for col, v in imp.head(15).items():
         print(f"  {label(col):<42} {v:.4f}")
+
+    save_direction_summaries(ex, sample, phi)
 
     # Beeswarm needs numeric data for colouring; use category codes.
     data = X.copy()
