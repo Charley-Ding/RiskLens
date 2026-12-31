@@ -678,19 +678,24 @@ with tab_fair:
 
         # ---- Trade-offs ----
         st.subheader("Trade-offs")
+        st.caption("Values with group-specific cutoffs. Smaller text compares them with one cutoff for everyone.")
         m1, m2, m3, m4 = st.columns(4)
-        pts = lambda a, b, d=1: f"{(b - a) * 100:+.{d}f} pts"  # noqa: E731
+
+        def pts(a, b, d=1):
+            return f"{(b - a) * 100:+.{d}f} pts"
+
+        no_arrow = {"delta_color": "off", "delta_arrow": "off"}
         m1.metric("Gap in wrongful declines", f"{s1['false_rejection_gap'] * 100:.1f} pts",
-                  delta=f"from {s0['false_rejection_gap'] * 100:.1f} pts", delta_color="off",
-                  help="Highest group minus lowest group.")
+                  delta=f"from {s0['false_rejection_gap'] * 100:.1f} pts",
+                  help="Highest group's rate minus lowest group's rate.", **no_arrow)
         m2.metric("Overall approval rate", f"{s1['approval_rate']:.1%}",
-                  delta=pts(s0["approval_rate"], s1["approval_rate"]), delta_color="off")
+                  delta=pts(s0["approval_rate"], s1["approval_rate"]), **no_arrow)
         m3.metric("Default rate among approved", f"{s1['default_rate_approved']:.2%}",
-                  delta=pts(s0["default_rate_approved"], s1["default_rate_approved"], 2), delta_color="off",
-                  help="Higher means the lender approves more loans that default.")
+                  delta=pts(s0["default_rate_approved"], s1["default_rate_approved"], 2),
+                  help="Share of approved applicants who defaulted.", **no_arrow)
         m4.metric("Defaulters approved", f"{s1['missed_default_rate']:.1%}",
-                  delta=pts(s0["missed_default_rate"], s1["missed_default_rate"]), delta_color="off",
-                  help="Share of all applicants who defaulted that were approved.")
+                  delta=pts(s0["missed_default_rate"], s1["missed_default_rate"]),
+                  help="Of the applicants who defaulted, the share that had been approved.", **no_arrow)
 
         rows = []
         for g in order:
