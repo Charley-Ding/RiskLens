@@ -642,18 +642,20 @@ with tab_fair:
         if len(worse):
             w = worse.index[0]
             others = [name(g) for g in worse.index[1:]]
-            first = (f"{group_word(w)} ({one.loc[w, 'false_rejection_rate']:.1%} to "
-                     f"{grp.loc[w, 'false_rejection_rate']:.1%})")
+            worse_txt = (f", but raise the wrongful-decline rate for {group_word(w)} from "
+                         f"{one.loc[w, 'false_rejection_rate']:.1%} to {grp.loc[w, 'false_rejection_rate']:.1%}")
             if others:
                 tail = others[0] if len(others) == 1 else f"{', '.join(others[:-1])} and {others[-1]}"
-                first += f", and also for those aged {tail}"
-            worse_txt = f", but wrongful declines rise for {first}"
+                worse_txt += f", and also raise it for applicants aged {tail}"
+        cutoff_word = "Gender-specific" if attr == "gender" else "Age-specific"
         st.markdown(
-            f"**Takeaway:** with one cutoff for everyone, {group_word(hi)} who would have repaid were wrongly "
-            f"declined {one.loc[hi, 'false_rejection_rate']:.1%} of the time, vs. "
-            f"{one.loc[lo, 'false_rejection_rate']:.1%} for {group_word(lo)} "
-            f"(a {s0['false_rejection_gap'] * 100:.1f}-pt gap). Group-specific cutoffs narrow the gap to "
-            f"{s1['false_rejection_gap'] * 100:.1f} pts{worse_txt}.")
+            f"With a single approval cutoff, {one.loc[hi, 'false_rejection_rate']:.1%} of {group_word(hi)} "
+            f"who would have repaid were declined, compared with {one.loc[lo, 'false_rejection_rate']:.1%} "
+            f"of {group_word(lo)}, a gap of {s0['false_rejection_gap'] * 100:.1f} percentage points. "
+            f"{cutoff_word} cutoffs narrow the gap to {s1['false_rejection_gap'] * 100:.1f} "
+            f"points{worse_txt}.")
+        if attr == "age_band":
+            st.caption("Age gaps are between the highest and lowest of all age bands.")
         st.caption("Research study on **Home Credit** data with a **separate model**. It does not show that "
                    "the Lending Club v2 model is fair, which was not measured. Group-specific cutoffs are shown "
                    "for research only: US fair-lending law generally prohibits using sex in credit decisions. "
