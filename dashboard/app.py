@@ -648,24 +648,12 @@ with tab_fair:
                 tail = others[0] if len(others) == 1 else f"{', '.join(others[:-1])} and {others[-1]}"
                 first += f", and also for those aged {tail}"
             worse_txt = f", but wrongful declines rise for {first}"
-        if attr == "gender":
-            def per100(rate):  # round half up, so 12.5 shows as 13
-                return int(rate * 100 + 0.5)
-
-            m0, w0 = per100(one.loc["M", "false_rejection_rate"]), per100(one.loc["F", "false_rejection_rate"])
-            m1, w1 = per100(grp.loc["M", "false_rejection_rate"]), per100(grp.loc["F", "false_rejection_rate"])
-            after = f"about {m1} for both" if m1 == w1 else f"about {m1} for men and {w1} for women"
-            st.markdown(f"**Are men and women treated equally?** Out of 100 people who would have repaid, "
-                        f"{m0} men and {w0} women were declined. With a separate cutoff for each gender, it "
-                        f"was {after}. Research experiment using a different dataset and model, not the "
-                        "Lending Club model.")
-        else:
-            st.markdown(
-                f"**Takeaway:** with one cutoff for everyone, {group_word(hi)} who would have repaid were "
-                f"wrongly declined {one.loc[hi, 'false_rejection_rate']:.1%} of the time, vs. "
-                f"{one.loc[lo, 'false_rejection_rate']:.1%} for {group_word(lo)} "
-                f"(a {s0['false_rejection_gap'] * 100:.1f}-pt gap). Group-specific cutoffs narrow the gap to "
-                f"{s1['false_rejection_gap'] * 100:.1f} pts{worse_txt}.")
+        st.markdown(
+            f"**Takeaway:** with one cutoff for everyone, {group_word(hi)} who would have repaid were wrongly "
+            f"declined {one.loc[hi, 'false_rejection_rate']:.1%} of the time, vs. "
+            f"{one.loc[lo, 'false_rejection_rate']:.1%} for {group_word(lo)} "
+            f"(a {s0['false_rejection_gap'] * 100:.1f}-pt gap). Group-specific cutoffs narrow the gap to "
+            f"{s1['false_rejection_gap'] * 100:.1f} pts{worse_txt}.")
         st.caption("Research study on **Home Credit** data with a **separate model**. It does not show that "
                    "the Lending Club v2 model is fair, which was not measured. Group-specific cutoffs are shown "
                    "for research only: US fair-lending law generally prohibits using sex in credit decisions. "
