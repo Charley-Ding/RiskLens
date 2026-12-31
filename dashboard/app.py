@@ -214,9 +214,9 @@ fm, pol, fs = read_csv("final_metrics.csv"), read_csv("policy_results_expected_p
 mon = read_csv("monitoring_monthly.csv")
 
 st.title("RiskLens")
-st.markdown("Predicts whether a Lending Club personal loan will default, approves or declines it with a "
-            "profit-based cutoff, and explains each decision. Results are on 2015 loans the model never "
-            "saw during training.")
+st.markdown("RiskLens estimates how likely a borrower is to default on a personal loan. It then suggests "
+            "whether to approve or decline, and shows why. It was built on past Lending Club loans and "
+            "tested on 2015 loans it had not trained on.")
 st.caption("A historical study of Lending Club loans issued 2007–2015. Not a live lending system.")
 
 recal = read_csv("recalibration.csv")
